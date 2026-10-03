@@ -129,7 +129,9 @@ export const restrictTo = (...roles: string[]): RequestHandler => {
   return (req, _res, next) => {
     const userRole = (req as any).user?.role;
 
-    if (!userRole || !roles.includes(userRole)) {
+    const effectiveRole = userRole === 'owner' ? 'admin' : userRole;
+
+    if (!effectiveRole || !roles.includes(effectiveRole)) {
       return next(
         new appError('You do not have permission to perform this action', 403),
       );
