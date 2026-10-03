@@ -33,8 +33,14 @@ COPY package*.json ./
 
 RUN npm ci --only=production
 
+# Install TypeScript runtime required by Knex CLI to parse knexfile.ts and TS migrations
+RUN npm install ts-node typescript
+
 COPY --from=builder /app/dist ./dist
 
+# Copy knexfile and TypeScript migrations required for npm run migrate:latest
+COPY knexfile.ts ./
+COPY --from=builder /app/dist/migrations ./migrations
 RUN mkdir -p /app/logs && chown -R node:node /app
 
 USER node
