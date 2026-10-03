@@ -4,7 +4,7 @@ node_modules
 
 .env.test
 
-knexfile.ts
+
 
 project_context.md
 
