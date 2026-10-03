@@ -17,7 +17,7 @@ describe('autoExpireMissedAppointments', () => {
   });
 
   it('should leave pending appointments before grace period intact', async () => {
-    const futureDate = new Date(Date.now() + 2 * 3600 * 1000);
+    const futureDate = new Date(Date.now() + 48 * 3600 * 1000);
     const [appt] = await db('appointments').insert({
       doctor_id: doctorId,
       patient_id: patientId,
@@ -40,7 +40,7 @@ describe('autoExpireMissedAppointments', () => {
   });
 
   it('should transition past pending appointments past grace period to missed', async () => {
-    const pastStart = new Date(Date.now() - 2 * 3600 * 1000);
+    const pastStart = new Date(Date.now() - 48 * 3600 * 1000);
     const pastEnd = new Date(Date.now() - 90 * 60000);
     const [appt] = await db('appointments').insert({
       doctor_id: doctorId,
@@ -67,7 +67,7 @@ describe('autoExpireMissedAppointments', () => {
   });
 
   it('should NOT mark checked-in appointments as missed', async () => {
-    const pastStart = new Date(Date.now() - 2 * 3600 * 1000);
+    const pastStart = new Date(Date.now() - 48 * 3600 * 1000);
     const pastEnd = new Date(Date.now() - 90 * 60000);
     const [appt] = await db('appointments').insert({
       doctor_id: doctorId,
@@ -92,7 +92,7 @@ describe('autoExpireMissedAppointments', () => {
   });
 
   it('should NOT mark completed or cancelled appointments as missed', async () => {
-    const pastStart = new Date(Date.now() - 2 * 3600 * 1000);
+    const pastStart = new Date(Date.now() - 48 * 3600 * 1000);
     const pastEnd = new Date(Date.now() - 90 * 60000);
     const [cancelledAppt] = await db('appointments').insert({
       doctor_id: doctorId,
