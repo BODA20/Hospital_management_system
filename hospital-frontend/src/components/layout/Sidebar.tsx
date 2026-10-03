@@ -34,7 +34,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
 
   if (!user) return null;
 
-  const role = user.role;
+  const role = user.role === 'owner' ? 'admin' : user.role;
 
   const navItemsByRole: Record<string, { label: string; to: string; icon: React.ReactNode }[]> = {
     admin: [
