@@ -1,16 +1,10 @@
 import type { Knex } from 'knex';
 
 export async function up(knex: Knex): Promise<void> {
-  // Update users_role_check constraint to include 'owner'
+  // Safely add 'owner' to the user_role ENUM type.
+  // PostgreSQL ENUMs are altered via ALTER TYPE, not table constraints.
   await knex.raw(`
-    ALTER TABLE users
-      DROP CONSTRAINT IF EXISTS users_role_check
-  `);
-
-  await knex.raw(`
-    ALTER TABLE users
-      ADD CONSTRAINT users_role_check
-      CHECK (role IN ('owner', 'admin', 'doctor', 'nurse', 'patient', 'receptionist'))
+    ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'owner'
   `);
 
   // Update security_logs_action_type_check
@@ -46,17 +40,10 @@ export async function up(knex: Knex): Promise<void> {
 }
 
 export async function down(knex: Knex): Promise<void> {
-  // Restore original users_role_check constraint (without owner)
-  await knex.raw(`
-    ALTER TABLE users
-      DROP CONSTRAINT IF EXISTS users_role_check
-  `);
-
-  await knex.raw(`
-    ALTER TABLE users
-      ADD CONSTRAINT users_role_check
-      CHECK (role IN ('admin', 'doctor', 'nurse', 'patient', 'receptionist'))
-  `);
+  // Note: PostgreSQL ENUM values cannot be safely removed natively.
+  // A simple 'DROP VALUE' does not exist. We omit removing 'owner' here
+  // to ensure down migration safety and prevent production data loss.
+  console.log("Notice: The 'owner' value in user_role ENUM is retained for safety.");
 
   // Restore original security_logs constraint (without the new action types)
   await knex.raw(`
