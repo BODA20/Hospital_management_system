@@ -39,11 +39,13 @@ export const hasValidMxRecord = async (email: string): Promise<boolean> => {
     .catch(() => DNS_ERROR_SENTINEL as typeof DNS_ERROR_SENTINEL);
 
   // Race 2: timeout — resolves with the timeout sentinel after DNS_TIMEOUT_MS ms
-  const timeoutPromise = new Promise<typeof DNS_TIMEOUT_SENTINEL>((resolve) =>
-    setTimeout(() => resolve(DNS_TIMEOUT_SENTINEL), DNS_TIMEOUT_MS),
-  );
+  let timeoutId: NodeJS.Timeout;
+  const timeoutPromise = new Promise<typeof DNS_TIMEOUT_SENTINEL>((resolve) => {
+    timeoutId = setTimeout(() => resolve(DNS_TIMEOUT_SENTINEL), DNS_TIMEOUT_MS);
+  });
 
   const result = await Promise.race([mxPromise, timeoutPromise]);
+  clearTimeout(timeoutId!);
 
   // ── Explicit DNS failure (NXDOMAIN, ENOTFOUND, ENODATA, etc.) ──────────────
   if (result === DNS_ERROR_SENTINEL) {

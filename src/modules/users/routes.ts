@@ -14,7 +14,7 @@ const router = Router();
 
 router.use(protect);
 
-router.get('/', restrictTo('admin'), usersController.getUsers);
+router.get('/', restrictTo('admin', 'owner'), usersController.getUsers);
 
 router.get('/me', usersController.getMe);
 
@@ -26,14 +26,14 @@ router.patch(
 
 router.get(
   '/:id',
-  restrictTo('admin'),
+  restrictTo('admin', 'owner'),
   validate(userIdParamSchema, 'params'),
   usersController.getUser,
 );
 
 router.patch(
   '/:id',
-  restrictTo('admin'),
+  restrictTo('admin', 'owner'),
   validate(userIdParamSchema, 'params'),
   validate(adminUpdateUserSchema),
   usersController.adminUpdateUser,
@@ -41,7 +41,7 @@ router.patch(
 
 router.patch(
   '/:id/role',
-  restrictTo('admin'),
+  restrictTo('admin', 'owner'),
   validate(userIdParamSchema, 'params'),
   validate(adminUpdateUserSchema),
   usersController.adminUpdateUser,
@@ -49,7 +49,7 @@ router.patch(
 
 router.delete(
   '/:id',
-  restrictTo('admin'),
+  restrictTo('admin', 'owner'),
   validate(userIdParamSchema, 'params'),
   usersController.deactivateUser,
 );

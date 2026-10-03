@@ -15,14 +15,16 @@ export const mailTransporter = nodemailer.createTransport({
   },
 });
 
-// Verify SMTP connection on server boot
-mailTransporter.verify((error, _success) => {
-  if (error) {
-    console.error('❌ [Email Service] SMTP Connection Error:', error.message);
-  } else {
-    console.log('⚡ [Email Service] Gmail SMTP Transporter connected successfully and ready.');
-  }
-});
+if (process.env.NODE_ENV !== 'test') {
+  // Verify SMTP connection on server boot
+  mailTransporter.verify((error, _success) => {
+    if (error) {
+      console.error('❌ [Email Service] SMTP Connection Error:', error.message);
+    } else {
+      console.log('⚡ [Email Service] Gmail SMTP Transporter connected successfully and ready.');
+    }
+  });
+}
 
 
 export function generateAppointmentToken(appointmentId: number): string {

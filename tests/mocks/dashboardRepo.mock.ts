@@ -12,12 +12,20 @@ export const mockedDashboardRepo = dashboardRepo as jest.Mocked<typeof dashboard
 export const makeGlobalStats = (overrides: Partial<Record<string, any>> = {}) => ({
   total_patients:      42,
   total_doctors:       8,
-  today_appointments:  10,
+  total_nurses:        10,
+  appointments_today:  10,
+  revenue_this_month:  5000,
+  pending_applications: 0,
   today_attended:      7,
-  dept_activity: [
-    { department: 'Cardiology', code: 'CARD', appointment_count: 4 },
-    { department: 'Neurology',  code: 'NEUR', appointment_count: 3 },
-  ],
+  today_missed:        3,
+  analytics: {
+    attendance_percentage: 70,
+    attendance_label: "% of today's appointments attended",
+    dept_activity: [
+      { department: 'Cardiology', code: 'CARD', appointment_count: 4 },
+      { department: 'Neurology',  code: 'NEUR', appointment_count: 3 },
+    ],
+  },
   ...overrides,
 });
 

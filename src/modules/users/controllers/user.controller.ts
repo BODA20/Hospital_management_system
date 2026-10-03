@@ -3,6 +3,7 @@ import * as userService from '../services/user.service';
 import type { AdminUpdateUserDTO } from '../users.validation';
 import { asyncHandler } from '../../../common/utils/asyncHandler';
 import { logAuditEvent } from '../../audit/services/audit.service';
+import { assertCanManageUser } from '../../../common/middleware/auth';
 
 export const getUsers = asyncHandler(async (req: Request, res: Response) => {
   try {
@@ -64,10 +65,16 @@ export const updateProfile = asyncHandler(async (req: Request, res: Response) =>
 
 export const deactivateUser = asyncHandler(async (req: Request, res: Response) => {
   const id = Number(req.params.id);
+  const adminUser = req.user as any;
+  const targetUser = await userService.getUserById(id).catch(() => null);
+
+  if (targetUser) {
+    assertCanManageUser(adminUser, targetUser);
+  }
+
   const user = await userService.deactivateUser(id);
 
   // Audit: explicit deactivation endpoint (distinct from adminUpdateUser ban path)
-  const adminUser = req.user as any;
   logAuditEvent(req, {
     action_type: 'USER_DEACTIVATED',
     user_id:     adminUser?.id ?? null,
@@ -91,8 +98,12 @@ export const adminUpdateUser = asyncHandler(async (req: Request, res: Response) 
   const adminUser = req.user as any;
   const adminEmail = adminUser?.email ?? adminUser?.full_name ?? 'Admin';
 
-  // Fetch existing user snapshot BEFORE the update for diff logging
+  // Fetch existing user snapshot BEFORE the update for diff logging and authz
   const beforeUser = await userService.getUserById(targetId).catch(() => null);
+
+  if (beforeUser) {
+    assertCanManageUser(adminUser, beforeUser);
+  }
 
   // Persist the update -- audit fires AFTER this commits so state is guaranteed.
   const user = await userService.adminUpdateUser(targetId, updateData);

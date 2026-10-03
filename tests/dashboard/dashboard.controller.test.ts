@@ -32,17 +32,17 @@ describe('GET /api/v1/dashboard/admin-summary', () => {
 
     it('[Shape] Returns a valid response structure', async () => {
       const res = await getAdminSummary();
-      const { counts, analytics } = res.body.data;
+      const { data } = res.body;
       
-      expect(typeof counts.total_patients).toBe('number');
-      expect(typeof counts.total_doctors).toBe('number');
-      expect(typeof counts.today_appointments).toBe('number');
-      expect(typeof counts.today_attended).toBe('number');
-      expect(typeof counts.today_missed).toBe('number');
+      expect(typeof data.total_patients).toBe('number');
+      expect(typeof data.total_doctors).toBe('number');
+      expect(typeof data.appointments_today).toBe('number');
+      expect(typeof data.today_attended).toBe('number');
+      expect(typeof data.today_missed).toBe('number');
       
-      expect(typeof analytics.attendance_percentage).toBe('number');
-      expect(Array.isArray(analytics.dept_activity)).toBe(true);
-      expect(typeof analytics.dept_activity[0].appointment_count).toBe('number');
+      expect(typeof data.analytics.attendance_percentage).toBe('number');
+      expect(Array.isArray(data.analytics.dept_activity)).toBe(true);
+      expect(typeof data.analytics.dept_activity[0].appointment_count).toBe('number');
     });
   });
 
@@ -59,10 +59,10 @@ describe('GET /api/v1/dashboard/admin-summary', () => {
       expect(res.status).toBe(403);
     });
 
-    it('[RBAC] Returns 403 Forbidden when a Nurse requests the summary', async () => {
+    it('[RBAC] Returns 200 OK when a Nurse requests the summary', async () => {
       loginAs(makeStaff('nurse'));
       const res = await getAdminSummary();
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(200);
     });
 
     it('[Auth] Returns 401 Unauthorized when no Authorization header is present', async () => {

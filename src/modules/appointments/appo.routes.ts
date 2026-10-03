@@ -22,7 +22,7 @@ appointmentsRouter.use(protect);
 // ─── Patient & Staff Booking Route ──────────────────────────────────────────────
 appointmentsRouter.post(
   '/',
-  restrictTo('patient', 'admin', 'doctor'),
+  restrictTo('patient', 'admin', 'owner', 'doctor'),
   validate(createAppointmentSchema),
   controller.createAppointment,
 );
@@ -50,7 +50,7 @@ appointmentsRouter.get(
 // ─── Admin Master Routes ───────────────────────────────────────────────────────
 appointmentsRouter.get(
   '/',
-  restrictTo('admin', 'nurse'),
+  restrictTo('admin', 'owner', 'nurse'),
   controller.getAllAppointments,
 );
 
@@ -64,26 +64,26 @@ appointmentsRouter.post('/:id/cancel-by-patient',  controller.cancelByPatient);
 // ─── Shared Update & Reschedule Routes ─────────────────────────────────────────
 appointmentsRouter.patch(
   '/:id/complete',
-  restrictTo('patient', 'doctor', 'admin', 'nurse'),
+  restrictTo('patient', 'doctor', 'admin', 'owner', 'nurse'),
   controller.completeAppointment,
 );
 
 appointmentsRouter.patch(
   '/:id/check-in',
-  restrictTo('admin', 'receptionist'),
+  restrictTo('admin', 'owner', 'receptionist'),
   controller.checkInAppointment,
 );
 
 appointmentsRouter.patch(
   '/:id/status',
-  restrictTo('patient', 'doctor', 'admin', 'nurse'),
+  restrictTo('patient', 'doctor', 'admin', 'owner', 'nurse'),
   validate(updateStatusSchema),
   controller.updateStatus,
 );
 
 appointmentsRouter.patch(
   '/:id/reschedule',
-  restrictTo('admin', 'doctor'),
+  restrictTo('admin', 'owner', 'doctor'),
   validate(rescheduleAppointmentSchema),
   controller.rescheduleAppointment,
 );

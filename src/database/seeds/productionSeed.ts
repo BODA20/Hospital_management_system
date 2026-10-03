@@ -125,12 +125,12 @@ const DEPARTMENTS: DepartmentRow[] = [
 
 // ─── Admin account ────────────────────────────────────────────────────────────
 
-const ADMIN = {
-  full_name: 'Abody System Admin',
-  email:     'abodydade40@gmail.com',
-  password:  'BOODa2007#',          // hashed before insertion — never stored raw
-  phone:     '+20000000000',         // placeholder; update via profile settings
-  role:      UserRole.ADMIN,
+const OWNER = {
+  full_name: process.env.OWNER_NAME || 'System Owner',
+  email:     process.env.OWNER_EMAIL || 'owner@example.com',
+  password:  process.env.OWNER_PASSWORD || 'ChangeThisNow123!',
+  phone:     '+20000000000',
+  role:      'owner' as any,
 };
 
 // ─── Seeder ───────────────────────────────────────────────────────────────────
@@ -171,45 +171,53 @@ async function seedDepartments(): Promise<void> {
   log.success(`Departments: ${created} created, ${updated} updated  (${DEPARTMENTS.length} total)`);
 }
 
-async function seedAdmin(): Promise<void> {
-  log.section('Step 2 — Primary Admin Account');
+export async function seedOwner(): Promise<void> {
+  log.section('Step 2 — Primary Owner Account');
 
-  const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS ?? 12);
-  log.info(`Hashing admin password (bcrypt, ${saltRounds} rounds)…`);
+  // Check if any other owner exists with a different email
+  const existingOwners = await db('users').where({ role: 'owner' });
+  const otherOwner = existingOwners.find(o => o.email !== OWNER.email);
+  if (otherOwner) {
+    throw new Error(`An Owner account already exists with a different email (${otherOwner.email}). Multiple owners are not permitted. Aborting seed.`);
+  }
 
-  const password_hash = await bcrypt.hash(ADMIN.password, saltRounds);
+  const existingUser = await db('users').where({ email: OWNER.email }).first();
 
-  // xmax = 0 → new row was inserted; xmax > 0 → existing row was updated
-  const result = await db.raw<{ rows: { id: number; email: string; inserted: boolean }[] }>(
-    `INSERT INTO users
-       (full_name, email, password_hash, role, phone, is_active, is_verified)
-     VALUES (?, ?, ?, ?, ?, true, true)
-     ON CONFLICT (email) DO UPDATE
-       SET full_name     = EXCLUDED.full_name,
-           password_hash = EXCLUDED.password_hash,
-           role          = EXCLUDED.role,
-           is_active     = true,
-           is_verified   = true
-     RETURNING id, email,
-       (xmax = 0) AS inserted`,
-    [ADMIN.full_name, ADMIN.email, password_hash, ADMIN.role, ADMIN.phone],
-  );
+  if (existingUser) {
+    if (existingUser.role !== 'owner') {
+      await db('users')
+      .where({ email: OWNER.email })
+      .update({
+        role: 'owner',
+        is_active: true,
+      });
+      log.success(`Owner account: Updated (already existed) - promoted ${OWNER.email} to owner.`);
+    } else {
+      log.info(`Owner account: Unchanged (already existed as owner).`);
+    }
+  } else {
+    const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS ?? 12);
+    log.info(`Hashing owner password (bcrypt, ${saltRounds} rounds)…`);
+    const password_hash = await bcrypt.hash(OWNER.password, saltRounds);
 
-  const row = result.rows[0];
-  const action = (row as any).inserted ? 'Created' : 'Updated (already existed)';
+    await db('users').insert({
+      full_name: OWNER.full_name,
+      email: OWNER.email,
+      password_hash: password_hash,
+      role: 'owner',
+      phone: OWNER.phone,
+      is_active: true,
+      is_verified: true
+    });
+    log.success(`Owner account: Created new owner (${OWNER.email}).`);
+  }
 
-  log.divider();
-  log.success(`Admin account: ${action}`);
   console.log(`
-  ${clr.bold}Admin Credentials${clr.reset}
+  ${clr.bold}Owner Status${clr.reset}
   ${clr.grey}─────────────────────────────────────────${clr.reset}
-  Email    : ${clr.cyan}${ADMIN.email}${clr.reset}
-  Role     : ${clr.yellow}${ADMIN.role.toUpperCase()}${clr.reset}
-  Verified : ${clr.green}true${clr.reset}
-  Active   : ${clr.green}true${clr.reset}
+  Email    : ${clr.cyan}${OWNER.email}${clr.reset}
+  Role     : ${clr.yellow}OWNER${clr.reset}
   ${clr.grey}─────────────────────────────────────────${clr.reset}
-  ${clr.yellow}⚠  Keep the admin password secret.${clr.reset}
-  ${clr.yellow}   Change it immediately after first login.${clr.reset}
 `);
 }
 
@@ -233,7 +241,7 @@ ${clr.bold}${clr.cyan}╔══════════════════�
 
   try {
     await seedDepartments();
-    await seedAdmin();
+    await seedOwner();
 
     console.log(`
 ${clr.bold}${clr.green}╔═══════════════════════════════════════════════════════════╗

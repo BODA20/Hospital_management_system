@@ -139,5 +139,19 @@ export const restrictTo = (...roles: string[]): RequestHandler => {
   };
 };
 
+export const assertCanManageUser = (actor: any, target: any) => {
+  if (actor.role === 'admin') {
+    if (target.role === 'owner' || target.role === 'admin') {
+      throw new appError('You do not have permission to modify this privileged user', 403);
+    }
+  }
+  
+  if (actor.role === 'owner') {
+    if (target.id === actor.id) {
+      throw new appError('Owner cannot perform destructive actions or role changes on self', 403);
+    }
+  }
+};
+
 export { ACCESS_TOKEN_TTL_SECONDS };
 

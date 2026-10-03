@@ -8,7 +8,7 @@ import { Email } from '../../common/utils/email';
 const router = Router();
 
 // Protect and restrict to admin only
-router.use(protect, restrictTo('admin'));
+router.use(protect, restrictTo('admin', 'owner'));
 
 /**
  * GET /api/v1/admins/staff
@@ -173,6 +173,16 @@ router.post(
         res.status(400).json({ status: 'fail', message: `Invalid role. Allowed roles: ${validRoles.join(', ')}` });
         return;
       }
+      
+      const adminUser = req.user as any;
+      if (adminUser?.role === 'admin' && (targetRole === 'admin' || targetRole === 'owner')) {
+        res.status(403).json({ status: 'fail', message: 'You do not have permission to create this privileged user role' });
+        return;
+      }
+      if (adminUser?.role === 'owner' && targetRole === 'owner') {
+        res.status(403).json({ status: 'fail', message: 'Only one Owner account is permitted' });
+        return;
+      }
 
       const rawShift = String(assigned_shift || 'Morning').toLowerCase();
       const userShift: 'Morning' | 'Night' = rawShift.includes('night') ? 'Night' : 'Morning';
@@ -181,7 +191,6 @@ router.post(
       const tempPassword = password || 'StaffTemp123!';
       const passwordHash = await bcrypt.hash(tempPassword, 12);
 
-      const adminUser = req.user as any;
       const adminId = adminUser?.id || 1;
       const actorName = adminUser?.full_name ?? adminUser?.email ?? 'Admin';
       const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || null;

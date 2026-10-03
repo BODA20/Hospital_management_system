@@ -1,5 +1,12 @@
 import db from '../src/config/db';
 
+jest.mock('nodemailer', () => ({
+  createTransport: jest.fn().mockReturnValue({
+    verify: jest.fn((cb) => cb && cb(null, true)),
+    sendMail: jest.fn().mockResolvedValue(true)
+  })
+}));
+
 jest.mock('../src/config/redis', () => {
   const mRedisClient = {
     connect: jest.fn().mockImplementation(async () => undefined),
@@ -31,5 +38,5 @@ afterEach(() => {
 });
 
 afterAll(async () => {
-  // Global teardown if needed
+  // Database connection is deliberately kept open across suites in --runInBand.
 });

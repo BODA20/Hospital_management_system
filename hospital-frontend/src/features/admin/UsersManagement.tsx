@@ -11,7 +11,8 @@ import { Select } from '../../components/ui/Select';
 import { Badge } from '../../components/ui/Badge';
 import { Tabs } from '../../components/ui/Tabs';
 import { useToast } from '../../hooks/useToast';
-import { UserPlus, Edit, Shield, Building2, SunMoon } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
+import { UserPlus, Edit, Shield, Building2, SunMoon, Ban, CheckCircle, Trash2 } from 'lucide-react';
 
 export const UsersManagement: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -94,8 +95,43 @@ export const UsersManagement: React.FC = () => {
     }
   };
 
+  const { user: currentUser } = useAuth();
+  
   const staffUsers = users.filter((u) => u.role !== 'patient');
   const patientUsers = users.filter((u) => u.role === 'patient');
+
+  const handleToggleStatus = async (user: User) => {
+    if (!window.confirm(`Are you sure you want to ${user.is_active ? 'block' : 'unblock'} ${user.full_name}?`)) return;
+    try {
+      await userService.adminUpdateUser(user.id, { is_active: !user.is_active });
+      toast.success('Status Updated', `User ${user.full_name} is now ${!user.is_active ? 'active' : 'blocked'}.`);
+      fetchData();
+    } catch (err: any) {
+      toast.error('Update Failed', err.response?.data?.message || 'Failed to update status.');
+    }
+  };
+
+  const handleDeactivate = async (user: User) => {
+    if (!window.confirm(`Are you sure you want to completely deactivate (soft delete) ${user.full_name}?`)) return;
+    try {
+      await userService.deactivateUser(user.id);
+      toast.success('User Deactivated', `User ${user.full_name} deactivated successfully.`);
+      fetchData();
+    } catch (err: any) {
+      toast.error('Deactivation Failed', err.response?.data?.message || 'Failed to deactivate user.');
+    }
+  };
+
+  const handleRoleChange = async (user: User, newRole: UserRole) => {
+    if (!window.confirm(`Are you sure you want to change role of ${user.full_name} to ${newRole}?`)) return;
+    try {
+      await userService.adminUpdateUser(user.id, { role: newRole });
+      toast.success('Role Updated', `Changed role to ${newRole}.`);
+      fetchData();
+    } catch (err: any) {
+      toast.error('Update Failed', err.response?.data?.message || 'Failed to change role.');
+    }
+  };
 
   const allColumns: Column<User>[] = [
     { header: 'ID', accessorKey: 'id', className: 'w-16 font-mono text-xs' },
@@ -129,25 +165,58 @@ export const UsersManagement: React.FC = () => {
     },
     {
       header: 'Actions',
-      cell: (user) => (
-        <div className="flex items-center gap-2">
-          {user.role !== 'patient' ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setSelectedUser(user);
-                setAssignShift(user.assigned_shift || 'Morning');
-                setIsAssignModalOpen(true);
-              }}
-            >
-              <Edit className="w-3.5 h-3.5 mr-1" /> Reassign
-            </Button>
-          ) : (
-            <span className="text-slate-400 text-xs">-</span>
-          )}
-        </div>
-      ),
+      cell: (user) => {
+        const canManage =
+          currentUser?.role === 'owner' ||
+          (currentUser?.role === 'admin' && user.role !== 'owner' && user.role !== 'admin');
+        const isSelf = currentUser?.id === user.id;
+
+        return (
+          <div className="flex items-center gap-2">
+            {user.role !== 'patient' && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedUser(user);
+                  setAssignShift(user.assigned_shift || 'Morning');
+                  setIsAssignModalOpen(true);
+                }}
+              >
+                <Edit className="w-3.5 h-3.5 mr-1" /> Reassign
+              </Button>
+            )}
+            {canManage && !isSelf && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleToggleStatus(user)}
+                >
+                  {user.is_active ? <Ban className="w-3.5 h-3.5 mr-1 text-red-500" /> : <CheckCircle className="w-3.5 h-3.5 mr-1 text-green-500" />}
+                  {user.is_active ? 'Block' : 'Unblock'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleDeactivate(user)}
+                >
+                  <Trash2 className="w-3.5 h-3.5 mr-1 text-red-600" /> Delete
+                </Button>
+                {currentUser?.role === 'owner' && user.role === 'admin' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleRoleChange(user, 'doctor')}
+                  >
+                    Demote
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -203,7 +272,7 @@ export const UsersManagement: React.FC = () => {
               { label: 'Doctor', value: 'doctor' },
               { label: 'Nurse', value: 'nurse' },
               { label: 'Receptionist', value: 'receptionist' },
-              { label: 'Administrator', value: 'admin' },
+              ...(currentUser?.role === 'owner' ? [{ label: 'Administrator', value: 'admin' }] : []),
             ]}
           />
 

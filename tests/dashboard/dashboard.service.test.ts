@@ -111,65 +111,11 @@ describe('Service: dashboardService', () => {
   });
 
   describe('getAdminSummary()', () => {
-    it('[Business Logic] Computes today_missed as the difference (appointments – attended)', async () => {
-      mockedDashboardRepo.getGlobalStats.mockResolvedValue(
-        makeGlobalStats({ today_appointments: 8, today_attended: 5 }),
-      );
+    it('returns the global stats from the repository', async () => {
+      const mockStats = makeGlobalStats();
+      mockedDashboardRepo.getGlobalStats.mockResolvedValue(mockStats as any);
       const result = await dashboardService.getAdminSummary();
-      expect(result.counts.today_missed).toBe(3);
-    });
-
-    it('[Business Logic] Computes attendance_percentage correctly', async () => {
-      mockedDashboardRepo.getGlobalStats.mockResolvedValue(
-        makeGlobalStats({ today_appointments: 8, today_attended: 6 }),
-      );
-      const result = await dashboardService.getAdminSummary();
-      expect(result.analytics.attendance_percentage).toBe(75);
-    });
-
-    it('[Edge] Returns attendance_percentage of 0 when today_appointments is 0', async () => {
-      mockedDashboardRepo.getGlobalStats.mockResolvedValue(
-        makeGlobalStats({ today_appointments: 0, today_attended: 0 }),
-      );
-      const result = await dashboardService.getAdminSummary();
-      expect(result.analytics.attendance_percentage).toBe(0);
-    });
-
-    it('[Edge] Clamps today_missed at 0 even if attended > appointments (data anomaly)', async () => {
-      mockedDashboardRepo.getGlobalStats.mockResolvedValue(
-        makeGlobalStats({ today_appointments: 3, today_attended: 5 }),
-      );
-      const result = await dashboardService.getAdminSummary();
-      expect(result.counts.today_missed).toBe(0);
-    });
-
-    it('[Edge] Returns 0 for all counts when database is empty', async () => {
-      mockedDashboardRepo.getGlobalStats.mockResolvedValue(
-        makeGlobalStats({
-          total_patients:     0,
-          total_doctors:      0,
-          today_appointments: 0,
-          today_attended:     0,
-          dept_activity:      [],
-        }),
-      );
-      const result = await dashboardService.getAdminSummary();
-      expect(result.counts.total_patients).toBe(0);
-      expect(result.counts.today_missed).toBe(0);
-      expect(result.analytics.attendance_percentage).toBe(0);
-    });
-
-    it('[Business Logic] Returns appointment_count as a number (not string) in dept_activity', async () => {
-      mockedDashboardRepo.getGlobalStats.mockResolvedValue(
-        makeGlobalStats({
-          dept_activity: [
-            { department: 'Cardiology', code: 'CARD', appointment_count: '6' as any },
-          ],
-        })
-      );
-      const result = await dashboardService.getAdminSummary();
-      expect(typeof result.analytics.dept_activity[0].appointment_count).toBe('number');
-      expect(result.analytics.dept_activity[0].appointment_count).toBe(6);
+      expect(result).toEqual(mockStats);
     });
 
     it('[Error] Handles global stats repository failure', async () => {

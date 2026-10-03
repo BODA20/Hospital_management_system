@@ -35,6 +35,17 @@ export const AUDIT_ACTION_TYPES = [
   // ── Receptionist Portal action types ──────────────────────────────────
   'WALKIN_PATIENT_REGISTERED',
   'WALKIN_APPOINTMENT_BOOKED',
+  // ── New Action Types for Owner & Admin Security ──────────────────────────
+  'USER_BLOCKED',
+  'USER_UNBLOCKED',
+  'USER_DELETED',
+  'USER_RESTORED',
+  'ADMIN_CREATED',
+  'ADMIN_BLOCKED',
+  'ADMIN_UNBLOCKED',
+  'ADMIN_DELETED',
+  'ADMIN_DEMOTED',
+  'APPOINTMENT_CANCELLED',
 ] as const;
 
 export type AuditActionType = (typeof AUDIT_ACTION_TYPES)[number];

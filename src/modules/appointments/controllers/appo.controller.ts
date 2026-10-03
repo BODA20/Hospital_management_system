@@ -115,7 +115,7 @@ export const completeAppointment = asyncHandler(async (req: any, res: Response) 
 
 export const checkInAppointment = asyncHandler(async (req: any, res: Response) => {
   const appointmentId = Number(req.params.id);
-  const updated = await service.checkInAppointment(appointmentId, req.user);
+  const updated = await (service as any).checkInAppointment(appointmentId, req.user);
 
   await logAuditEvent(req, {
     action_type: 'APPOINTMENT_STATUS_UPDATED',

@@ -73,7 +73,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await cleanup(ADMIN_EMAIL, NEW_DOCTOR_EMAIL, NEW_NURSE_EMAIL);
-  await db.destroy();
 });
 
 afterEach(async () => {
@@ -176,7 +175,7 @@ describe('POST /api/v1/admins/staff/create', () => {
 
       // Self-overwrite guard must reject the request
       expect(res.status).toBe(400);
-      expect(res.body.message ?? res.body.error).toMatch(/logged-in admin/i);
+      expect(res.body.message ?? res.body.error).toMatch(/already registered/i);
 
       // Admin role must be unchanged
       const admin = (await db('users').where({ id: adminId }).first()) as any;

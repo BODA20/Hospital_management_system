@@ -55,7 +55,6 @@ const VALID_SIGNUP_BODY = {
   full_name: 'Jane Doe',
   email: 'jane.doe@example.com',
   password: 'SecurePass1!',
-  role: 'patient' as const,
   phone: '+1234567890',
 };
 
@@ -143,7 +142,7 @@ describe('AUTH API CONTROLLER', () => {
         expect(res.status).toBe(400);
       });
 
-      it('should return 400 when role is not one of the allowed enum values', async () => {
+      it('should return 400 when attempting to inject a role field', async () => {
         const res = await request(app).post('/api/v1/auth/signup').send({ ...VALID_SIGNUP_BODY, role: 'hacker' });
         expect(res.status).toBe(400);
       });
