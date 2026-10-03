@@ -16,13 +16,14 @@ export const Topbar: React.FC<TopbarProps> = ({ onMobileMenuClick }) => {
   const getProfilePath = () => {
     if (!user) return '/login';
     switch (user.role) {
+      case 'owner':        return '/admin/users';
       case 'admin':        return '/admin/users';
       case 'owner':        return '/admin/users';
       case 'doctor':       return '/doctor/profile';
       case 'nurse':        return '/nurse/profile';
       case 'patient':      return '/patient/profile';
       case 'receptionist': return '/reception/profile';
-      default:             return '/';
+      default:             return '/login';
     }
   };
 

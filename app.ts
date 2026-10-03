@@ -37,12 +37,24 @@ const defaultOrigins = [
 const envOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim())
   : [];
-const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
+const staticAllowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
+
+// Allow all *.vercel.app preview/production deployments via regex
+// This avoids needing to add a new origin every Vercel deployment
+const vercelPattern = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/;
 
 app.use(helmet());
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      // Allow non-browser requests (curl, Postman, server-to-server)
+      if (!origin) return callback(null, true);
+      // Allow static list (localhost, explicit ALLOWED_ORIGINS)
+      if (staticAllowedOrigins.includes(origin)) return callback(null, true);
+      // Allow any Vercel preview or production deployment
+      if (vercelPattern.test(origin)) return callback(null, true);
+      callback(new Error(`CORS: origin '${origin}' not allowed`));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],

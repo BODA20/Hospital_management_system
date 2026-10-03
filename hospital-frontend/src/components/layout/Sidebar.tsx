@@ -76,7 +76,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
     ],
   };
 
-  const currentNav = navItemsByRole[role] || [];
+  // Owner uses the same navigation as admin
+  const navRole = user.role === 'owner' ? 'admin' : user.role;
+  const currentNav = navItemsByRole[navRole] || [];
 
   const sidebarContent = (
     <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col justify-between h-full border-r border-slate-800">

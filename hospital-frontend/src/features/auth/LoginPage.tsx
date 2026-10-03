@@ -42,13 +42,14 @@ export const LoginPage: React.FC = () => {
 
         // Route to default role dashboard
         const roleRoutes: Record<string, string> = {
+          owner: '/admin/dashboard',
           admin: '/admin/dashboard',
           doctor: '/doctor/dashboard',
           nurse: '/nurse/dashboard',
           patient: '/patient/dashboard',
           receptionist: '/reception/dashboard',
         };
-        navigate(roleRoutes[user.role] || '/');
+        navigate(roleRoutes[user.role] || '/login');
       }
     } catch (err: any) {
       const status = err.response?.status;

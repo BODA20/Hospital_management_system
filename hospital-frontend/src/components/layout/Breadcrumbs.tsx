@@ -11,6 +11,7 @@ export const Breadcrumbs: React.FC = () => {
   if (pathnames.length === 0) return null;
 
   const defaultDashboard: Record<string, string> = {
+    owner: '/admin/dashboard',
     admin: '/admin/dashboard',
     doctor: '/doctor/dashboard',
     nurse: '/nurse/dashboard',

@@ -76,7 +76,7 @@ const router = createBrowserRouter([
   {
     path: '/admin/dashboard',
     element: (
-      <ProtectedRoute allowedRoles={['admin']}>
+      <ProtectedRoute allowedRoles={['admin', 'owner']}>
         <RoleShell><AdminDashboard /></RoleShell>
       </ProtectedRoute>
     ),
@@ -84,7 +84,7 @@ const router = createBrowserRouter([
   {
     path: '/admin/users',
     element: (
-      <ProtectedRoute allowedRoles={['admin']}>
+      <ProtectedRoute allowedRoles={['admin', 'owner']}>
         <RoleShell><UsersManagement /></RoleShell>
       </ProtectedRoute>
     ),
@@ -92,7 +92,7 @@ const router = createBrowserRouter([
   {
     path: '/admin/departments',
     element: (
-      <ProtectedRoute allowedRoles={['admin']}>
+      <ProtectedRoute allowedRoles={['admin', 'owner']}>
         <RoleShell><DepartmentsManager /></RoleShell>
       </ProtectedRoute>
     ),
@@ -100,7 +100,7 @@ const router = createBrowserRouter([
   {
     path: '/admin/applications',
     element: (
-      <ProtectedRoute allowedRoles={['admin']}>
+      <ProtectedRoute allowedRoles={['admin', 'owner']}>
         <RoleShell><StaffApplicationsView /></RoleShell>
       </ProtectedRoute>
     ),
@@ -108,7 +108,7 @@ const router = createBrowserRouter([
   {
     path: '/admin/requests',
     element: (
-      <ProtectedRoute allowedRoles={['admin']}>
+      <ProtectedRoute allowedRoles={['admin', 'owner']}>
         <RoleShell><OperationalRequestsView /></RoleShell>
       </ProtectedRoute>
     ),
@@ -116,7 +116,7 @@ const router = createBrowserRouter([
   {
     path: '/admin/audit-logs',
     element: (
-      <ProtectedRoute allowedRoles={['admin']}>
+      <ProtectedRoute allowedRoles={['admin', 'owner']}>
         <RoleShell><AuditLogsView /></RoleShell>
       </ProtectedRoute>
     ),
@@ -124,7 +124,7 @@ const router = createBrowserRouter([
   {
     path: '/admin/metrics',
     element: (
-      <ProtectedRoute allowedRoles={['admin']}>
+      <ProtectedRoute allowedRoles={['admin', 'owner']}>
         <RoleShell><MetricsView /></RoleShell>
       </ProtectedRoute>
     ),
@@ -276,7 +276,7 @@ const router = createBrowserRouter([
   {
     path: '/reception/dashboard',
     element: (
-      <ProtectedRoute allowedRoles={['receptionist', 'admin']}>
+      <ProtectedRoute allowedRoles={['receptionist', 'admin', 'owner']}>
         <RoleShell><ReceptionDashboard /></RoleShell>
       </ProtectedRoute>
     ),
@@ -284,7 +284,7 @@ const router = createBrowserRouter([
   {
     path: '/reception/queue',
     element: (
-      <ProtectedRoute allowedRoles={['receptionist', 'admin', 'nurse']}>
+      <ProtectedRoute allowedRoles={['receptionist', 'admin', 'nurse', 'owner']}>
         <RoleShell><LiveQueueBoard /></RoleShell>
       </ProtectedRoute>
     ),
@@ -292,7 +292,7 @@ const router = createBrowserRouter([
   {
     path: '/reception/profile',
     element: (
-      <ProtectedRoute allowedRoles={['receptionist', 'admin']}>
+      <ProtectedRoute allowedRoles={['receptionist', 'admin', 'owner']}>
         <RoleShell><ProfileView /></RoleShell>
       </ProtectedRoute>
     ),
@@ -302,7 +302,7 @@ const router = createBrowserRouter([
   {
     path: '/billing',
     element: (
-      <ProtectedRoute allowedRoles={['admin', 'receptionist', 'patient', 'doctor']}>
+      <ProtectedRoute allowedRoles={['admin', 'owner', 'receptionist', 'patient', 'doctor']}>
         <RoleShell><BillingDashboard /></RoleShell>
       </ProtectedRoute>
     ),
