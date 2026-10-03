@@ -28,6 +28,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     // Redirect to their assigned default dashboard if accessing unauthorized route
     const defaultDashboard: Record<UserRole, string> = {
+      owner: '/admin/dashboard',
       admin: '/admin/dashboard',
       doctor: '/doctor/dashboard',
       nurse: '/nurse/dashboard',
