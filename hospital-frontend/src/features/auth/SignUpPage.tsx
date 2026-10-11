@@ -40,7 +40,6 @@ export const SignUpPage: React.FC = () => {
       email,
       password,
       phone,
-      role: role.toLowerCase(),
     };
     console.log("SENDING PAYLOAD TO BACKEND:", payload);
 
