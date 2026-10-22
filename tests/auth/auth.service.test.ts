@@ -38,6 +38,7 @@ jest.mock('../../src/config/db', () => {
 
 jest.mock('bcrypt', () => ({
   hash: jest.fn().mockResolvedValue('hashed_password_mock'),
+  hashSync: jest.fn().mockReturnValue('dummy_hash_mock'),
   compare: jest.fn(),
 }));
 

@@ -2,6 +2,11 @@ import React from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { ProtectedRoute } from '../components/layout/ProtectedRoute';
 import { RoleShell } from '../components/layout/RoleShell';
+import { useAuthContext } from './AuthContext';
+
+// Public Pages
+import { LandingPage } from '../features/public/LandingPage';
+import { AboutPage } from '../features/public/AboutPage';
 
 // Auth Pages
 import { LoginPage } from '../features/auth/LoginPage';
@@ -53,7 +58,38 @@ import { ConfirmAppointmentPage } from '../features/appointments/ConfirmAppointm
 import { CancelAppointmentPage } from '../features/appointments/CancelAppointmentPage';
 import { AppointmentActionPage } from '../features/appointments/AppointmentActionPage';
 
+const AppEntryRedirect: React.FC = () => {
+  const { user, isAuthenticated, isLoading } = useAuthContext();
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+  if (!isAuthenticated || !user) {
+    return <Navigate to="/login" replace />;
+  }
+  const roleRoutes: Record<string, string> = {
+    owner: '/admin/dashboard',
+    admin: '/admin/dashboard',
+    doctor: '/doctor/dashboard',
+    nurse: '/nurse/dashboard',
+    patient: '/patient/dashboard',
+    receptionist: '/reception/dashboard',
+  };
+  return <Navigate to={roleRoutes[user.role] || '/patient/dashboard'} replace />;
+};
+
 const router = createBrowserRouter([
+  // Public Face Routes
+  { path: '/', element: <LandingPage /> },
+  { path: '/about', element: <AboutPage /> },
+
+  // Authenticated Area Hub
+  { path: '/app', element: <AppEntryRedirect /> },
+  { path: '/app/*', element: <AppEntryRedirect /> },
+
   // Public Auth Routes
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <SignUpPage /> },
@@ -314,7 +350,6 @@ const router = createBrowserRouter([
   { path: '/nurse', element: <Navigate to="/nurse/dashboard" replace /> },
   { path: '/patient', element: <Navigate to="/patient/dashboard" replace /> },
   { path: '/reception', element: <Navigate to="/reception/dashboard" replace /> },
-  { path: '/', element: <Navigate to="/patient/dashboard" replace /> },
 
   // Default Fallback
   { path: '*', element: <Navigate to="/login" replace /> },

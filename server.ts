@@ -21,6 +21,7 @@ import { app } from './app';
 import db from './src/config/db';
 import { connectRedis, disconnectRedis } from './src/config/redis';
 import { startAppointmentWorker } from './src/jobs/appointmentWorker';
+import { startUnverifiedCleanupWorker } from './src/jobs/unverifiedCleanupWorker';
 import { autoExpireMissedAppointments } from './src/modules/appointments/services/appo.service';
 
 const PORT = process.env.PORT || 5000;
@@ -63,6 +64,9 @@ Promise.all([
 
       // Initialize background appointment worker engine (runs every 60 seconds)
       startAppointmentWorker(60 * 1000);
+
+      // Initialize background unverified accounts cleanup worker (runs hourly)
+      startUnverifiedCleanupWorker();
     } catch (migrationErr: any) {
       logger.error('Migration failed on startup', { error: migrationErr.message });
       process.exit(1);

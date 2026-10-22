@@ -1,8 +1,10 @@
+import crypto from 'crypto';
 import { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import { appError } from '../errors/AppError';
 import * as usersRepo from '../../modules/users/repositories/user.repo';
 import * as cache from '../services/redisCache.service';
+import { hashToken } from '../../modules/auth/utils/hashToken';
 
 export type CachedAuthUser = {
   id: number;
@@ -17,27 +19,33 @@ type JwtPayload = {
   exp: number;
 };
 
-// ── Access-Token Blacklist helpers ────────────────────────────────────────────
-// TTL must match the actual access-token lifetime so blacklist entries expire
-// exactly when the token would have anyway.  Parses JWT_EXPIRES_IN (e.g. "7d",
-// "1h", "30m") into seconds; falls back to 7 days if the variable is absent.
-function parseExpiresInSeconds(value: string | undefined): number {
-  if (!value) return 7 * 24 * 3600;
-  const match = value.match(/^(\d+)([smhd]?)$/);
-  if (!match) return 7 * 24 * 3600;
-  const n = parseInt(match[1], 10);
-  const unit = match[2] || 's';
-  const multiplier: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400 };
-  return n * (multiplier[unit] ?? 1);
+// ── Secret: NO hardcoded fallback ─────────────────────────────────────────────
+// If JWT_SECRET is missing the app must refuse to start, not silently sign /
+// verify tokens with a guessable default.
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET is not defined. Refusing to start without it.');
 }
-const ACCESS_TOKEN_TTL_SECONDS = parseExpiresInSeconds(process.env.JWT_EXPIRES_IN);
 
+// ── Access-Token Blacklist helpers ────────────────────────────────────────────
+// Access tokens now live 15 minutes (see modules/auth/utils/accessToken.ts).
+// Kept as an export for backward compatibility; logout itself now uses the
+// token's REAL remaining lifetime instead of this constant.
+const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
+
+// The key is a HASH of the token, so raw tokens are never stored in Redis.
 export function buildBlacklistKey(token: string): string {
-  return `blacklist:${token}`;
+  return `blacklist:${hashToken(token)}`;
 }
 
 export function buildAuthUserKey(userId: number): string {
   return `auth_user:${userId}`;
+}
+
+function safeEqualHex(a: string, b: string): boolean {
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 }
 
 export const protect: RequestHandler = async (req, _res, next) => {
@@ -58,17 +66,19 @@ export const protect: RequestHandler = async (req, _res, next) => {
       return next(new appError('You are not logged in', 401));
     }
 
-    const secret = process.env.JWT_SECRET || 'BOODa2007#';
-
     // ── Check if this is an appointment action token (e.g. "12.hash") ─────
+    // SECURITY NOTE: a valid action token authenticates as { id: 0, role: 'patient' }
+    // on EVERY route behind `protect`, never expires, and can't be revoked.
+    // It should be moved to its own middleware used only on the appointment
+    // action routes (and include an expiry).
     if (token.includes('.') && token.split('.').length === 2 && !isNaN(Number(token.split('.')[0]))) {
       const [apptIdStr, hash] = token.split('.');
       const apptId = Number(apptIdStr);
-      const expectedHash = require('crypto')
-        .createHmac('sha256', secret)
+      const expectedHash = crypto
+        .createHmac('sha256', JWT_SECRET)
         .update(String(apptId))
         .digest('hex');
-      if (hash === expectedHash) {
+      if (safeEqualHex(hash, expectedHash)) {
         (req as any).user = { id: 0, role: 'patient', is_action_token: true };
         return next();
       }
@@ -81,7 +91,7 @@ export const protect: RequestHandler = async (req, _res, next) => {
     }
 
     // ── 2. Verify JWT signature and expiry ─────────────────────────────────
-    const decoded = jwt.verify(token, secret) as JwtPayload;
+    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
 
     // ── 3. Cache-first lookup: avoids a DB round-trip on every request ──────
     let cached = await cache.get<CachedAuthUser>(buildAuthUserKey(decoded.id));
@@ -156,4 +166,3 @@ export const assertCanManageUser = (actor: any, target: any) => {
 };
 
 export { ACCESS_TOKEN_TTL_SECONDS };
-

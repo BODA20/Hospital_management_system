@@ -10,6 +10,8 @@ import * as doctorRepo from '../../doctors/repositories/doctor.repo';
 import db from '../../../config/db';
 import * as cache from '../../../common/services/redisCache.service';
 import { buildAuthUserKey } from '../../../common/middleware/auth';
+import { normalizePhone } from '../../../common/utils/phone';
+import { handleUserDbError } from '../../../common/utils/dbErrors';
 
 export const getAllUsers = async () => {
   const users = await userRepo.getAllUsersWithDepartments();
@@ -30,15 +32,22 @@ export const updateProfile = async (
   userId: number,
   data: {
     full_name?: string;
-    phone?: string;
-    phone_number?: string;
+    phone?: string | null;
+    phone_number?: string | null;
     license_number?: string | null;
   },
 ) => {
-  const phoneVal = data.phone || data.phone_number;
+  const rawPhone = data.phone || data.phone_number;
+  const phoneVal = rawPhone ? normalizePhone(rawPhone) : (rawPhone === null ? null : undefined);
   const { license_number, phone_number, ...userData } = data;
-  if (phoneVal) userData.phone = phoneVal;
-  const user = await userRepo.updateUserById(userId, userData);
+  if (phoneVal !== undefined) userData.phone = phoneVal;
+
+  let user;
+  try {
+    user = await userRepo.updateUserById(userId, userData as any);
+  } catch (err) {
+    handleUserDbError(err);
+  }
 
   if (license_number !== undefined) {
     if (user.role === 'doctor') {
@@ -80,11 +89,17 @@ export const adminUpdateUser = async (
     throw new appError('User not found', 404);
   }
 
+  if (data.phone) {
+    data.phone = normalizePhone(data.phone);
+  } else if (data.phone === null) {
+    data.phone = null;
+  }
+
   const { license_number, specialization, ...userUpdateData } = data;
 
   let result;
-  if (data.role === 'doctor' && existing.role !== 'doctor') {
-    try {
+  try {
+    if (data.role === 'doctor' && existing.role !== 'doctor') {
       result = await db.transaction(async (trx) => {
         const user = await userRepo.adminUpdateUser(id, userUpdateData, trx);
 
@@ -102,11 +117,11 @@ export const adminUpdateUser = async (
 
         return user;
       });
-    } catch (error: any) {
-      throw new appError(error.message || 'Failed to provision doctor profile', 500);
+    } else {
+      result = await userRepo.adminUpdateUser(id, userUpdateData);
     }
-  } else {
-    result = await userRepo.adminUpdateUser(id, userUpdateData);
+  } catch (error: any) {
+    handleUserDbError(error);
   }
 
   if (license_number !== undefined) {

@@ -4,6 +4,9 @@ import db from '../../config/db';
 import { asyncHandler } from '../../common/utils/asyncHandler';
 import { logAuditEvent } from '../audit/services/audit.service';
 import { Email } from '../../common/utils/email';
+import { normalizePhone } from '../../common/utils/phone';
+import { handleUserDbError } from '../../common/utils/dbErrors';
+import { appError } from '../../common/errors/AppError';
 
 const router = Router();
 
@@ -211,18 +214,16 @@ router.post(
   }
 
   // Phone must be unique when provided
+  let normalizedPhone: string | null = null;
   if (phone && phone.trim()) {
-    const normalizedPhone = phone.trim();
+    normalizedPhone = normalizePhone(phone);
 
     const existingByPhone = await trx('users')
       .where('phone', normalizedPhone)
       .first();
 
     if (existingByPhone) {
-      throw Object.assign(
-        new Error('This phone number is already registered.'),
-        { statusCode: 400 },
-      );
+      throw new appError('Phone number already in use', 409);
     }
   }
 
@@ -234,7 +235,7 @@ router.post(
     .insert({
       full_name: full_name.trim(),
       email: normalizedEmail,
-      phone: phone && phone.trim() ? phone.trim() : 'NOT_PROVIDED',
+      phone: normalizedPhone,
       password_hash: passwordHash,
       role: targetRole,
       is_active: true,

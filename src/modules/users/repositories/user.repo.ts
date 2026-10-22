@@ -45,13 +45,15 @@ const PUBLIC_COLS = ['id', 'full_name', 'email', 'role', 'phone', 'is_active', '
 
 // ─── Helpers: use db.raw ───────────────────────────────────────────────────────
 
+import { normalizePhone } from '../../../common/utils/phone';
+
 /** Insert a row into `users`, returning a PublicUser-shaped result. */
 async function rawInsertUser(
   data: { full_name: string; email: string; password_hash: string; role: string; phone?: string | null },
   trx?: Knex.Transaction,
 ): Promise<PublicUser> {
   const knex = trx ?? db;
-  const phoneValue = data.phone && data.phone.trim() ? data.phone.trim() : 'NOT_PROVIDED';
+  const phoneValue = data.phone && data.phone.trim() ? normalizePhone(data.phone) : null;
   const result = await knex.raw(
     `INSERT INTO users (full_name, email, password_hash, role, phone)
      VALUES (?, ?, ?, ?, ?)
@@ -161,6 +163,16 @@ export const findUserByEmail = async (email: string): Promise<User | undefined> 
   return rows[0] as User | undefined;
 };
 
+export const findUserByPhone = async (phone: string): Promise<User | undefined> => {
+  const result = await db.raw(
+    `SELECT id, full_name, email, password_hash, role, phone, is_active, is_verified, created_at
+       FROM users WHERE phone = ?`,
+    [phone],
+  );
+  const rows = result.rows || (Array.isArray(result) ? result : [result]);
+  return rows[0] as User | undefined;
+};
+
 // ─── Write queries ────────────────────────────────────────────────────────────
 
 export const createUser = async (data: NewUserInput, trx?: Knex.Transaction): Promise<PublicUser> => {
@@ -176,16 +188,27 @@ export const updateUserById = async (
   trx?: Knex.Transaction,
 ): Promise<PublicUser> => {
   const knex = trx ?? db;
-  const result = await knex.raw(
-    `UPDATE users
-        SET full_name = COALESCE(?, full_name),
-            phone     = COALESCE(?, phone)
-      WHERE id = ?
-      RETURNING id, full_name, role, email, phone, is_active, is_verified, created_at`,
-    [data.full_name ?? null, data.phone ?? null, id],
-  );
-  const rows = result.rows || (Array.isArray(result) ? result : [result]);
-  return rows[0] as PublicUser;
+  const updates: Record<string, any> = {};
+  if (data.full_name !== undefined) updates.full_name = data.full_name;
+  if (data.phone !== undefined) {
+    updates.phone = data.phone && data.phone.trim() ? normalizePhone(data.phone) : null;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    const current = await knex.raw<{ rows: PublicUser[] }>(
+      `SELECT id, full_name, role, email, phone, is_active, is_verified, created_at FROM users WHERE id = ?`,
+      [id],
+    );
+    return (current.rows || (Array.isArray(current) ? current : [current]))[0];
+  }
+
+  const query = trx ? trx('users') : db('users');
+  const [updated] = await query
+    .where({ id })
+    .update(updates)
+    .returning(['id', 'full_name', 'role', 'email', 'phone', 'is_active', 'is_verified', 'created_at']);
+
+  return updated as PublicUser;
 };
 
 export const deactivateUser = async (id: number): Promise<PublicUser> => {
@@ -222,7 +245,7 @@ export const adminUpdateUser = async (
 
   const updates: Record<string, any> = {};
   if (data.full_name    !== undefined) updates.full_name     = data.full_name;
-  if (data.phone        !== undefined) updates.phone        = data.phone;
+  if (data.phone        !== undefined) updates.phone        = data.phone && data.phone.trim() ? normalizePhone(data.phone) : null;
   if (data.role         !== undefined) updates.role          = data.role;
   if (data.is_active    !== undefined) updates.is_active     = data.is_active;
   if (data.assigned_shift !== undefined) updates.assigned_shift = data.assigned_shift;

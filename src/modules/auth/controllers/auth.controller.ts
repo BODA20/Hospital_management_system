@@ -8,6 +8,7 @@ import {
   ResetPasswordDTO,
 } from '../auth.validation';
 import { logAuditEvent } from '../../audit/services/audit.service';
+import * as emailChangeService from '../services/emailChange.service';
 
 export const signup = asyncHandler(async (req: Request, res: Response) => {
   const result = await authService.signup(req.body);
@@ -180,9 +181,9 @@ export const verifyNewEmail = asyncHandler(
 export const requestChangeEmail = asyncHandler(
   async (req: Request, res: Response) => {
     const userId = req.user!.id;
-    const { newEmail } = req.body as ChangeEmailDTO;
+    const { newEmail, currentPassword } = req.body as ChangeEmailDTO;
 
-    await authService.requestChangeEmail(userId, newEmail);
+    await emailChangeService.requestChangeEmail(userId, newEmail, currentPassword);
 
     res.status(200).json({
       status: 'success',

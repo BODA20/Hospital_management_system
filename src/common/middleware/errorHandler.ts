@@ -80,12 +80,21 @@ export const errorHandler: ErrorRequestHandler = (
   const pgErr = err as PgError;
 
   if (pgErr.code === '23505') {
-
     const field = extractFieldFromPgUniqueError(pgErr);
-
+    if (field.toLowerCase() === 'phone' || (pgErr.constraint && pgErr.constraint.toLowerCase().includes('phone'))) {
+      return res.status(409).json({
+        status: 'fail',
+        message: 'Phone number already in use',
+      });
+    }
+    if (field.toLowerCase() === 'email' || (pgErr.constraint && pgErr.constraint.toLowerCase().includes('email'))) {
+      return res.status(409).json({
+        status: 'fail',
+        message: 'Email already in use',
+      });
+    }
     return res.status(409).json({
       status: 'fail',
-
       message:
         `This ${field} is already in use. ` +
         `Please choose a different one.`,

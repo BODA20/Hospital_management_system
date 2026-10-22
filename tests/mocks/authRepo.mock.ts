@@ -1,6 +1,5 @@
 import * as authRepo from '../../src/modules/auth/repositories/auth.repo';
 import * as sessionService from '../../src/modules/auth/services/session.service';
-import * as refreshTokenRepo from '../../src/modules/auth/repositories/refreshToken.repo';
 
 export const mockedAuthRepo = {
   saveResetToken: jest.fn(),

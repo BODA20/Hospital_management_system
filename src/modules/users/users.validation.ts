@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { UserRole } from './user.types';
+import { normalizePhone } from '../../common/utils/phone';
 
 // const roles: UserRole[] = ['admin', 'doctor', 'nurse', 'patient'];
 
@@ -30,21 +31,31 @@ export const updateProfileSchema = z
     phone: z
       .string()
       .trim()
-      .min(7, 'Phone number is required and must be at least 7 digits')
-      .max(20, 'Phone must be at most 20 characters')
-      .regex(
-        /^\+?[0-9][\s\-\(\)0-9]{6,19}$/,
-        'Phone must be a valid number (e.g. +1 555 000 0000)',
-      )
       .optional()
-      .nullable(),
+      .nullable()
+      .transform((val, ctx) => {
+        if (!val) return null;
+        try {
+          return normalizePhone(val);
+        } catch (err: any) {
+          ctx.addIssue({ code: 'custom', message: err.message || 'Invalid phone number' });
+          return z.NEVER;
+        }
+      }),
     phone_number: z
       .string()
       .trim()
-      .min(7)
-      .max(20)
       .optional()
-      .nullable(),
+      .nullable()
+      .transform((val, ctx) => {
+        if (!val) return null;
+        try {
+          return normalizePhone(val);
+        } catch (err: any) {
+          ctx.addIssue({ code: 'custom', message: err.message || 'Invalid phone number' });
+          return z.NEVER;
+        }
+      }),
     license_number: z.string().trim().max(100).optional().nullable(),
   })
   .strict()
@@ -68,7 +79,20 @@ export const adminUpdateUserSchema = z
     role: z.enum(roles).optional(),
     specialization: z.string().trim().min(2).max(100).optional(),
     license_number: z.string().trim().max(100).optional().nullable(),
-    phone: z.string().trim().optional().nullable(),
+    phone: z
+      .string()
+      .trim()
+      .optional()
+      .nullable()
+      .transform((val, ctx) => {
+        if (!val) return null;
+        try {
+          return normalizePhone(val);
+        } catch (err: any) {
+          ctx.addIssue({ code: 'custom', message: err.message || 'Invalid phone number' });
+          return z.NEVER;
+        }
+      }),
     assigned_shift: z.enum(['Morning', 'Night']).optional(),
   })
   .strict()

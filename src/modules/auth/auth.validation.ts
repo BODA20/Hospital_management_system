@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { passwordSchema } from '../users/users.validation';
+import { normalizePhone } from '../../common/utils/phone';
+
 export const signupSchema = z
   .object({
     full_name: z.string().trim().min(2).max(100),
@@ -8,14 +10,20 @@ export const signupSchema = z
     phone: z
       .string()
       .trim()
-      .min(7, 'Phone number must be at least 7 digits')
-      .max(20, 'Phone must be at most 20 characters')
-      .regex(
-        /^\+?[0-9][\s\-\(\)0-9]{6,19}$/,
-        'Phone must be a valid number (e.g. +1 555 000 0000)',
-      )
       .optional()
-      .nullable(),
+      .nullable()
+      .transform((val, ctx) => {
+        if (!val) return null;
+        try {
+          return normalizePhone(val);
+        } catch (err: any) {
+          ctx.addIssue({
+            code: 'custom',
+            message: err.message || 'Invalid phone number',
+          });
+          return z.NEVER;
+        }
+      }),
   })
   .strict();
 
@@ -50,11 +58,12 @@ export const refreshSchema = z
   })
   .strict();
 
-export const changeEmailSchema = z
-  .object({
-    newEmail: z.string().trim().toLowerCase().email(),
-  })
-  .strict();
+export const changeEmailSchema = z.object({
+  body: z.object({
+    newEmail: z.string().email(),
+    currentPassword: z.string().min(1, 'Current password is required'),
+  }),
+});
 
 export const verifyOtpSchema = z
   .object({
@@ -75,6 +84,6 @@ export type ChangePasswordDTO = z.infer<typeof changePasswordSchema>;
 export type ForgotPasswordDTO = z.infer<typeof forgotPasswordSchema>;
 export type RefreshDTO = z.infer<typeof refreshSchema>;
 export type ResetPasswordDTO = z.infer<typeof resetPasswordSchema>;
-export type ChangeEmailDTO = z.infer<typeof changeEmailSchema>;
+export type ChangeEmailDTO = z.infer<typeof changeEmailSchema>['body'];
 export type VerifyOtpDTO = z.infer<typeof verifyOtpSchema>;
 export type ResendOtpDTO = z.infer<typeof resendOtpSchema>;
