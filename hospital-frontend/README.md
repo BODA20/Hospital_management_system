@@ -1,27 +1,60 @@
-# React + TypeScript + Vite
+# CareOS Hospital Management System — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 18 + TypeScript + Vite + Tailwind CSS SPA for the Hospital Management System.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **Framework:** React 18 + TypeScript
+- **Build Tool:** Vite 4 (dev server on port `3001`, proxying `/api/*` to backend port `3000`)
+- **Routing:** React Router DOM v6 with `ProtectedRoute` RBAC guards
+- **HTTP Client:** Axios (`src/services/apiClient.ts`) with `Authorization: Bearer <accessToken>` injection and single-flight 401 refresh queue
+- **Styling:** Tailwind CSS + Lucide icons
 
-## Expanding the ESLint configuration
+## Roles & Workspaces
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+| Role | Default Route | Workspace Capabilities |
+|---|---|---|
+| `owner` / `admin` | `/admin/dashboard` | User & staff management, departments, staff applications/requests, audit logs, metrics, billing |
+| `doctor` | `/doctor/dashboard` | Today's schedule, appointments, clinical visits & vitals review, printable prescriptions |
+| `nurse` | `/nurse/dashboard` | Vitals queue, nurse check-in, bed occupancy & shift tasks |
+| `receptionist` | `/reception/dashboard` | Walk-in registration & booking, live queue board, appointment check-in, cash/card billing |
+| `patient` | `/patient/dashboard` | Doctor/department directory, appointments, medical records, Stripe Checkout & billing |
 
-- Configure the top-level `parserOptions` property like this:
+## Environment Variables
 
-```js
-   parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-    project: ['./tsconfig.json', './tsconfig.node.json'],
-    tsconfigRootDir: __dirname,
-   },
+Create `hospital-frontend/.env` (for local Vite dev):
+
+```env
+VITE_API_BASE_URL=/api/v1
 ```
 
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+In production (e.g. Vercel), set `VITE_API_BASE_URL` to your deployed backend `/api/v1` base URL.
+
+## Architecture Overview
+
+```
+src/
+├── app/            # AuthContext, ToastContext, and router.tsx (RBAC route tree)
+├── components/     # Layout (RoleShell, Sidebar, Topbar, NotificationBell, ProtectedRoute), UI primitives, PrescriptionPrint
+├── features/       # Domain views (admin, doctor, nurse, patient, reception, billing, auth, public)
+├── hooks/          # useAuth, useToast, usePageMeta
+├── services/       # apiClient.ts + typed domain API services
+├── types/          # Domain TypeScript interfaces (auth, appointment, billing, visit, user, dashboard)
+└── utils/          # constants.ts and formatters.ts
+```
+
+## Setup & Commands
+
+```bash
+cd hospital-frontend
+npm install
+
+# Start Vite dev server (http://localhost:3001)
+npm run dev
+
+# Type-check and build production bundle
+npx tsc --noEmit && npm run build
+
+# Lint
+npm run lint
+```

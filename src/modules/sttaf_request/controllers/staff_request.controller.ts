@@ -4,12 +4,13 @@ import { asyncHandler } from '../../../common/utils/asyncHandler';
 import { UserRole } from '../../users/user.types';
 import { logAuditEvent } from '../../audit/services/audit.service';
 import db from '../../../config/db';
+import { isAdminOrOwner } from '../../../common/middleware/auth';
 
 export const getStaffRequests = asyncHandler(
   async (req: Request, res: Response) => {
     const role = req.user!.role;
     let result;
-    if (role === 'admin') {
+    if (isAdminOrOwner(role)) {
       result = await staffService.getStaffRequest(req.user!.id);
     } else {
       result = await staffService.getOperationalRequests(req.user!.id);
@@ -48,17 +49,25 @@ export const createOperationalRequest = asyncHandler(
 
 export const createRequest = asyncHandler(
   async (req: Request, res: Response) => {
-    const id = Number(req.params.id);
+    const paramId = Number(req.params.id);
+    const authenticatedUserId = req.user!.id;
 
-    if (isNaN(id)) {
+    if (isNaN(paramId)) {
       return res.status(400).json({
         status: 'fail',
         message: 'Invalid ID: The ID must be a valid number.',
       });
     }
 
+    if (paramId !== authenticatedUserId) {
+      return res.status(403).json({
+        status: 'fail',
+        message: 'Forbidden: you can only submit a staff request for your own account.',
+      });
+    }
+
     const { role } = req.body;
-    const result = await staffService.createStaffRequest(id, role as UserRole);
+    const result = await staffService.createStaffRequest(authenticatedUserId, role as UserRole);
 
     res.status(201).json({
       status: 'success',

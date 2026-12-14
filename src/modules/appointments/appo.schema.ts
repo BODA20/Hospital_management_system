@@ -80,3 +80,32 @@ export const rescheduleAppointmentSchema = z.object({
 });
 
 export type RescheduleAppointmentInput = z.infer<typeof rescheduleAppointmentSchema>;
+
+// ─── Public Email Action Token Schemas ────────────────────────────────────────
+const optionalAppointmentId = z
+  .union([
+    z.number().int().positive(),
+    z.string().trim().regex(/^\d+$/, 'id must be a positive integer').transform(Number),
+  ])
+  .optional()
+  .nullable();
+
+export const appointmentTokenActionSchema = z
+  .object({
+    token: z.string({ error: 'token is required' }).trim().min(1, 'token is required'),
+    id: optionalAppointmentId,
+  })
+  .strict();
+
+export const publicAppointmentActionSchema = z
+  .object({
+    token: z.string({ error: 'token is required' }).trim().min(1, 'token is required'),
+    action: z.enum(['confirm', 'cancel'] as const, {
+      error: 'action must be confirm or cancel',
+    }),
+    id: optionalAppointmentId,
+  })
+  .strict();
+
+export type AppointmentTokenActionInput = z.infer<typeof appointmentTokenActionSchema>;
+export type PublicAppointmentActionInput = z.infer<typeof publicAppointmentActionSchema>;

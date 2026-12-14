@@ -82,7 +82,7 @@ const server = app.listen(Number(PORT), '0.0.0.0', () => {
     port: PORT,
     environment: process.env.NODE_ENV || 'development',
     database: `${process.env.DB_HOST}:${process.env.DB_PORT || 5432}/${process.env.DB_NAME}`,
-    redis: process.env.REDIS_URL,
+    redis: process.env.REDIS_URL ? process.env.REDIS_URL.replace(/\/\/([^:@]+):([^@]+)@/, '//***:***@') : undefined,
   });
 });
 

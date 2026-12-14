@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { adminService } from '../../services/adminService';
+import { adminService, StaffRequest } from '../../services/adminService';
 import { Table, Column } from '../../components/ui/Table';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -8,7 +8,7 @@ import { CheckCircle2, XCircle, ClipboardList } from 'lucide-react';
 import { formatDate } from '../../utils/formatters';
 
 export const OperationalRequestsView: React.FC = () => {
-  const [requests, setRequests] = useState<any[]>([]);
+  const [requests, setRequests] = useState<StaffRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const toast = useToast();
 
@@ -48,7 +48,7 @@ export const OperationalRequestsView: React.FC = () => {
     }
   };
 
-  const columns: Column<any>[] = [
+  const columns: Column<StaffRequest>[] = [
     { header: 'ID', accessorKey: 'id', className: 'w-16 font-mono text-xs' },
     {
       header: 'Role',

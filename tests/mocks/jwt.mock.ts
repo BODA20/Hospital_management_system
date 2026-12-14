@@ -15,23 +15,13 @@ jest.mock('../../src/common/services/redisCache.service', () => ({
   exists: jest.fn().mockResolvedValue(false),
 }));
 
-// ─── 5. Mock: Session + Refresh-Token Repos ───────────────────────────────────
+// ─── 5. Mock: Session Service ─────────────────────────────────────────────────
 jest.mock('../../src/modules/auth/services/session.service', () => ({
   createSession:         jest.fn(),
   validateSession:       jest.fn(),
   rotateSession:         jest.fn(),
   revokeSession:         jest.fn(),
   revokeAllUserSessions: jest.fn(),
-}));
-
-jest.mock('../../src/modules/auth/repositories/refreshToken.repo', () => ({
-  createToken:         jest.fn(),
-  findTokenByHash:     jest.fn(),
-  findTokenById:       jest.fn(),
-  revokeToken:         jest.fn(),
-  replaceToken:        jest.fn(),
-  revokeUserTokens:    jest.fn(),
-  deleteExpiredTokens: jest.fn(),
 }));
 
 // ─── 6. Mock: Email utility ───────────────────────────────────────────────────

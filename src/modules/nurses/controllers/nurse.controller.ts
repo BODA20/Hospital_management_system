@@ -59,21 +59,14 @@ export const deleteNurse = asyncHandler(async (req: Request, res: Response) => {
 export const getMyBeds = asyncHandler(async (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'success',
-    data: [
-      { id: 201, bed_number: 'Bed-12A', ward_name: 'Intensive Care Unit (ICU)', status: 'occupied', patient_name: 'John Doe' },
-      { id: 202, bed_number: 'Bed-12B', ward_name: 'Intensive Care Unit (ICU)', status: 'available' },
-      { id: 203, bed_number: 'Bed-05C', ward_name: 'General Ward A', status: 'cleaning' }
-    ]
+    data: [],
   });
 });
 
 export const getMyTasks = asyncHandler(async (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'success',
-    data: [
-      { id: 1, description: 'Administer IV fluids to Bed-12A', status: 'pending', due_time: '14:30' },
-      { id: 2, description: 'Check post-op vitals for Sarah Smith', status: 'completed', due_time: '12:00' }
-    ]
+    data: [],
   });
 });
 

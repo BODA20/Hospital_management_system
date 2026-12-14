@@ -34,7 +34,8 @@ export const updateProfileSchema = z
       .optional()
       .nullable()
       .transform((val, ctx) => {
-        if (!val) return null;
+        if (val === undefined) return undefined;
+        if (val === null || val === '') return null;
         try {
           return normalizePhone(val);
         } catch (err: any) {
@@ -48,7 +49,8 @@ export const updateProfileSchema = z
       .optional()
       .nullable()
       .transform((val, ctx) => {
-        if (!val) return null;
+        if (val === undefined) return undefined;
+        if (val === null || val === '') return null;
         try {
           return normalizePhone(val);
         } catch (err: any) {
@@ -65,7 +67,7 @@ export const updateProfileSchema = z
     }
     return data;
   })
-  .refine((obj) => Object.keys(obj).length > 0, {
+  .refine((obj) => Object.values(obj).some((v) => v !== undefined), {
     message: 'At least one field must be provided',
     path: ['_'],
   });
@@ -85,7 +87,8 @@ export const adminUpdateUserSchema = z
       .optional()
       .nullable()
       .transform((val, ctx) => {
-        if (!val) return null;
+        if (val === undefined) return undefined;
+        if (val === null || val === '') return null;
         try {
           return normalizePhone(val);
         } catch (err: any) {
@@ -96,7 +99,7 @@ export const adminUpdateUserSchema = z
     assigned_shift: z.enum(['Morning', 'Night']).optional(),
   })
   .strict()
-  .refine((obj) => Object.keys(obj).length > 0, {
+  .refine((obj) => Object.values(obj).some((v) => v !== undefined), {
     message: 'At least one field must be provided',
     path: ['_'],
   });

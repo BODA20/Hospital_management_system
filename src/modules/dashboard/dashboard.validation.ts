@@ -45,6 +45,17 @@ export const statsQuerySchema = z
     },
     { message: 'endDate must be equal to or after startDate' },
   )
+  .refine(
+    (d) => {
+      if (d.startDate && d.endDate) {
+        const diffDays =
+          (new Date(d.endDate).getTime() - new Date(d.startDate).getTime()) / (1000 * 60 * 60 * 24);
+        return diffDays <= 366;
+      }
+      return true;
+    },
+    { message: 'Date range cannot exceed 366 days' },
+  )
   .transform((d) => {
     // Default to "today" when nothing is supplied
     if (!d.period && !d.startDate) {

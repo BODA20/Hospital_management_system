@@ -8,16 +8,32 @@ import logger from '../common/utils/logger';
 
 const redisUrl = process.env.REDIS_URL ?? 'redis://localhost:6379';
 
+export function redactRedisUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.password) parsed.password = '***';
+    if (parsed.username) parsed.username = '***';
+    return parsed.toString();
+  } catch {
+    return 'redis://[REDACTED]';
+  }
+}
+
+const safeRedisUrl = redactRedisUrl(redisUrl);
+
 const redisClient: RedisClientType = createClient({
   url: redisUrl,
   socket: {
-    reconnectStrategy: false,
+    reconnectStrategy:
+      process.env.NODE_ENV === 'test'
+        ? false
+        : (retries: number) => Math.min(retries * 100, 3000),
   },
   disableOfflineQueue: true,
 });
 
 redisClient.on('connect', () => {
-  logger.info('Redis client connected', { url: redisUrl });
+  logger.info('Redis client connected', { url: safeRedisUrl });
 });
 
 redisClient.on('ready', () => {

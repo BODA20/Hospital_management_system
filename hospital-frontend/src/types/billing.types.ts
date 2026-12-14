@@ -17,7 +17,7 @@ export interface Invoice {
   discount?: number;
   tax?: number;
   final_amount: number;
-  status: 'unpaid' | 'paid' | 'cancelled';
+  status: 'pending' | 'paid' | 'cancelled';
   paid_at?: string | null;
   payment_method?: PaymentMethod | null;
   items?: InvoiceItem[];

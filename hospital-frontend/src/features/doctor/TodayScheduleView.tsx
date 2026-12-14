@@ -64,7 +64,8 @@ export const TodayScheduleView: React.FC = () => {
       if (linked) {
         setExistingVisit(linked);
         setVitals(linked.vitals || null);
-        if (linked.reason_for_visit) setReasonForVisit(linked.reason_for_visit);
+        const complaint = linked.chief_complaint || linked.reason_for_visit;
+        if (complaint) setReasonForVisit(complaint);
         if (linked.diagnosis && linked.diagnosis !== 'Pending — to be completed by doctor') setDiagnosis(linked.diagnosis);
         if (linked.treatment_plan) setTreatmentPlan(linked.treatment_plan || '');
         if (linked.notes && linked.notes !== 'Patient checked in by nurse.') setNotes(linked.notes || '');

@@ -53,10 +53,10 @@ export const streamNotifications = asyncHandler(async (req: Request, res: Respon
   res.flushHeaders();
 
   // Send an initial connected message
-  res.write('data: {"type": "connected"}\\n\\n');
+  res.write('data: {"type": "connected"}\n\n');
 
   const onNotification = (notification: any) => {
-    res.write(`data: ${JSON.stringify(notification)}\\n\\n`);
+    res.write(`data: ${JSON.stringify(notification)}\n\n`);
   };
 
   // Listen to global event emitter for this specific user

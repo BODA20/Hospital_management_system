@@ -23,32 +23,21 @@ interface CheckoutState {
 
 type PaymentMode = 'stripe' | 'cash' | 'wallet';
 
-interface CardFields {
-  number: string;
-  name: string;
-  expiry: string;
-  cvv: string;
-}
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const TAX_RATE = 0.00;   // hospital sets 0% tax; adjust if needed
 const PLATFORM_FEE = 0;
 
-const fmtCardNumber = (v: string) =>
-  v.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
-
-const fmtExpiry = (v: string) => {
-  const d = v.replace(/\D/g, '').slice(0, 4);
-  return d.length >= 3 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
-};
-
-const cardBrand = (num: string): string => {
-  const n = num.replace(/\s/g, '');
-  if (/^4/.test(n)) return 'VISA';
-  if (/^5[1-5]/.test(n)) return 'MC';
-  if (/^3[47]/.test(n)) return 'AMEX';
-  return '';
+const isValidStripeUrl = (raw: string): boolean => {
+  try {
+    const parsed = new URL(raw);
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'checkout.stripe.com' || parsed.hostname.endsWith('.stripe.com'))
+    );
+  } catch {
+    return false;
+  }
 };
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -71,8 +60,6 @@ export const CheckoutView: React.FC = () => {
 
   // ── Payment state ──────────────────────────────────────────────────────────
   const [mode, setMode] = useState<PaymentMode>('stripe');
-  const [card, setCard] = useState<CardFields>({ number: '', name: '', expiry: '', cvv: '' });
-  const [showCvv, setShowCvv] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [step, setStep] = useState<'select' | 'processing' | 'done'>('select');
 
@@ -99,8 +86,11 @@ export const CheckoutView: React.FC = () => {
       const targetId = invoiceId ?? appointmentId!;
       const res = await billingService.createCheckoutSession(targetId);
       const url = (res.data as any)?.checkout_url || (res.data as any)?.url;
-      if (url) {
+      if (url && isValidStripeUrl(url)) {
         window.location.href = url;
+      } else if (url) {
+        toast.error('Security Error', 'Untrusted checkout redirect URL blocked.');
+        setIsProcessing(false);
       } else {
         toast.error('Stripe Error', 'No checkout URL returned. Contact support.');
         setIsProcessing(false);
@@ -118,34 +108,6 @@ export const CheckoutView: React.FC = () => {
     await new Promise((r) => setTimeout(r, 1400));
     setStep('done');
     setIsProcessing(false);
-  };
-
-  const handleCardPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const num = card.number.replace(/\s/g, '');
-    if (num.length < 13) { toast.error('Invalid Card', 'Please enter a valid card number.'); return; }
-    if (!card.name.trim()) { toast.error('Missing Name', 'Cardholder name is required.'); return; }
-    if (card.expiry.length < 5) { toast.error('Invalid Expiry', 'Enter a valid MM/YY date.'); return; }
-    if (card.cvv.length < 3) { toast.error('Invalid CVV', 'CVV must be 3 or 4 digits.'); return; }
-
-    setIsProcessing(true);
-    setStep('processing');
-
-    try {
-      // For card terminal payments, use the same invoice pay endpoint
-      if (invoiceId) {
-        await billingService.processPayment(invoiceId, 'card');
-        setStep('done');
-      } else {
-        // No invoice yet — Stripe checkout as fallback
-        await handleStripeCheckout();
-      }
-    } catch (err: any) {
-      toast.error('Payment Failed', err.response?.data?.message || 'Could not process card payment.');
-      setStep('select');
-    } finally {
-      setIsProcessing(false);
-    }
   };
 
   const handleProceed = () => {

@@ -157,6 +157,48 @@ export interface HospitalCopy {
     terms: string;
     placeholderNotice: string;
   };
+  landingExperience: {
+    trustItems: string[];
+    preview: {
+      headerTitle: string;
+      liveBadge: string;
+      doctorName: string;
+      doctorDept: string;
+      availableBadge: string;
+      appointmentLabel: string;
+      appointmentTime: string;
+      queueLabel: string;
+      queueValue: string;
+      vitalsLabel: string;
+      vitalsValue: string;
+      encryptionNote: string;
+    };
+    departmentAction: string;
+    doctorAction: string;
+    availableLabel: string;
+    shiftMorning: string;
+    shiftNight: string;
+    roleExperience: {
+      badge: string;
+      title: string;
+      subtitle: string;
+      tabs: Array<{
+        id: 'patients' | 'doctors' | 'staff';
+        label: string;
+        headline: string;
+        description: string;
+        highlights: Array<{ title: string; detail: string }>;
+        ctaLabel: string;
+      }>;
+    };
+    finalCta: {
+      badge: string;
+      title: string;
+      subtitle: string;
+      primaryBtn: string;
+      secondaryBtn: string;
+    };
+  };
 }
 
 export const hospitalContent: Record<Language, HospitalCopy> = {
@@ -449,6 +491,82 @@ export const hospitalContent: Record<Language, HospitalCopy> = {
       terms: 'Terms of Service',
       placeholderNotice: 'Demonstration medical institution portal. All physician profiles and statistical references are sample placeholders.',
     },
+    landingExperience: {
+      trustItems: [
+        'Instant Online Booking',
+        'Verified Clinical Specialists',
+        'Encrypted Medical Records',
+      ],
+      preview: {
+        headerTitle: 'Live Clinic Operations',
+        liveBadge: 'Real-time Sync',
+        doctorName: 'Dr. Sarah Al-Mansour',
+        doctorDept: 'Cardiology · Room 204',
+        availableBadge: 'Accepting Patients',
+        appointmentLabel: 'Next Confirmed Slot',
+        appointmentTime: 'Today · 10:30 AM',
+        queueLabel: 'Clinic Queue',
+        queueValue: 'Token #14 · On Time',
+        vitalsLabel: 'Pre-Visit Vitals',
+        vitalsValue: 'BP 118/76 · HR 72',
+        encryptionNote: 'End-to-end RBAC & HIPAA-aligned audit trail',
+      },
+      departmentAction: 'Book in this department',
+      doctorAction: 'Book Consultation',
+      availableLabel: 'Available',
+      shiftMorning: 'Morning Shift',
+      shiftNight: 'Night Shift',
+      roleExperience: {
+        badge: 'Built for Everyone in Care',
+        title: 'One Unified Platform for Every Role',
+        subtitle: 'Tailored portals for patients, physicians, nurses, and hospital administrators — synchronized in real time.',
+        tabs: [
+          {
+            id: 'patients',
+            label: 'Patients',
+            headline: 'Effortless care from booking to follow-up',
+            description: 'Browse verified specialists, reserve slots in seconds, and access your clinical summaries and billing from any device.',
+            highlights: [
+              { title: 'Instant Appointment Scheduling', detail: 'Real-time slot availability with automated email confirmations and reminders.' },
+              { title: 'Digital Prescriptions & Records', detail: 'View visit diagnoses, treatment plans, and recorded vitals anytime.' },
+              { title: 'Secure Stripe Checkout', detail: 'Transparent invoices with instant online payment or reception desk settlement.' },
+            ],
+            ctaLabel: 'Create Patient Account',
+          },
+          {
+            id: 'doctors',
+            label: 'Doctors',
+            headline: 'Focused clinical workflows with zero clutter',
+            description: 'Review nurse-recorded vitals before the patient enters, document consultations, and issue printable prescriptions seamlessly.',
+            highlights: [
+              { title: 'Smart Daily Schedule', detail: 'Live queue status showing arrived patients and completed pre-visit vitals.' },
+              { title: 'Structured Patient Vitals', detail: 'Blood pressure, heart rate, temperature, and triage notes in one view.' },
+              { title: 'One-Click Visit Completion', detail: 'Auto-generates billing invoices and printable Rx summaries on checkout.' },
+            ],
+            ctaLabel: 'Doctor Portal Sign In',
+          },
+          {
+            id: 'staff',
+            label: 'Hospital Staff & Admin',
+            headline: 'Complete operational visibility across departments',
+            description: 'Coordinate walk-in check-ins, nurse vitals queues, revenue reporting, and security audit logs from a unified command center.',
+            highlights: [
+              { title: 'Live Reception Queue Board', detail: 'Manage walk-ins, online check-ins, and queue numbers without bottlenecks.' },
+              { title: 'Billing & Revenue Analytics', detail: 'Track daily revenue, cash/card settlements, and Stripe webhook confirmations.' },
+              { title: 'Governance & Audit Trails', detail: 'Strict role-based access control, shift scheduling, and immutable security logs.' },
+            ],
+            ctaLabel: 'Staff Console Login',
+          },
+        ],
+      },
+      finalCta: {
+        badge: '24/7 Digital & In-Person Care',
+        title: 'Ready to Experience Connected Healthcare?',
+        subtitle: 'Create your patient account in under a minute or sign in to access your clinical portal.',
+        primaryBtn: 'Get Started Free',
+        secondaryBtn: 'Sign In to Portal',
+      },
+    },
   },
   ar: {
     brand: {
@@ -738,6 +856,82 @@ export const hospitalContent: Record<Language, HospitalCopy> = {
       privacy: 'سياسة الخصوصية',
       terms: 'شروط الاستخدام',
       placeholderNotice: 'بوابة إلكترونية توضيحية لمؤسسة صحية. كافة الأسماء الطبية والبيانات هي نماذج تمثيلية.',
+    },
+    landingExperience: {
+      trustItems: [
+        'حجز فوري ومباشر',
+        'استشاريون وأطباء معتمدون',
+        'سجلات طبية مؤمنة بالكامل',
+      ],
+      preview: {
+        headerTitle: 'متابعة العيادة المباشرة',
+        liveBadge: 'تحديث لحظي',
+        doctorName: 'د. سارة المنصور',
+        doctorDept: 'أمراض القلب · عيادة ٢٠٤',
+        availableBadge: 'متاح للاستقبال',
+        appointmentLabel: 'الموعد المؤكد القادم',
+        appointmentTime: 'اليوم · ١٠:٣٠ صباحاً',
+        queueLabel: 'دور العيادة',
+        queueValue: 'رقم ١٤ · في الموعد',
+        vitalsLabel: 'العلامات الحيوية',
+        vitalsValue: 'الضغط 118/76 · النبض 72',
+        encryptionNote: 'حماية صلاحيات دقيقة وسجل تدقيق أمني متكامل',
+      },
+      departmentAction: 'احجز في هذا القسم',
+      doctorAction: 'احجز استشارة',
+      availableLabel: 'متاح',
+      shiftMorning: 'الفترة الصباحية',
+      shiftNight: 'الفترة المسائية',
+      roleExperience: {
+        badge: 'مصمم لكل أطراف الرعاية الصحية',
+        title: 'منصة واحدة متكاملة لكل دور طبي وإداري',
+        subtitle: 'بوابات مخصصة للمرضى والأطباء والتمريض وإدارة المستشفى — مترابطة لحظياً دون تعقيد.',
+        tabs: [
+          {
+            id: 'patients',
+            label: 'المرضى',
+            headline: 'تجربة علاجية سلسة من الحجز حتى المتابعة',
+            description: 'تصفح الأطباء المعتمدين، احجز موعدك في ثوانٍ، واطّلع على وصفاتك الطبية وفواتيرك من أي مكان.',
+            highlights: [
+              { title: 'حجز مواعيد فوري', detail: 'عرض المواعيد المتاحة لحظياً مع تأكيدات فورية عبر البريد الإلكتروني.' },
+              { title: 'سجلات ووصفات رقمية', detail: 'استعرض التشخيصات وخطط العلاج والعلامات الحيوية المسجلة في أي وقت.' },
+              { title: 'دفع إلكتروني آمن', detail: 'فواتير واضحة مع خيار الدفع الإلكتروني عبر Stripe أو الدفع في الاستقبال.' },
+            ],
+            ctaLabel: 'إنشاء حساب مريض',
+          },
+          {
+            id: 'doctors',
+            label: 'الأطباء',
+            headline: 'مسار عمل سريري منظم وواضح',
+            description: 'راجع العلامات الحيوية المسجلة من التمريض قبل دخول المريض، وسجل التشخيص والوصفة الطبية بسهولة.',
+            highlights: [
+              { title: 'جدول يومي ذكي', detail: 'متابعة لحظية لحالة حضور المرضى واكتمال الفحص التمريضي المسبق.' },
+              { title: 'علامات حيوية متكاملة', detail: 'قراءات الضغط والنبض والحرارة وملاحظات الفرز في شاشة واحدة.' },
+              { title: 'إتمام الزيارة بنقرة واحدة', detail: 'إنشاء الفاتورة تلقائياً وتجهيز ملخص الوصفة الطبية للطباعة.' },
+            ],
+            ctaLabel: 'دخول بوابة الأطباء',
+          },
+          {
+            id: 'staff',
+            label: 'الطاقم والإدارة',
+            headline: 'رؤية تشغيلية شاملة لجميع الأقسام',
+            description: 'أدر استقبال الحالات المباشرة، قوائم التمريض، تقارير الإيرادات، وسجلات الأمان من لوحة تحكم موحدة.',
+            highlights: [
+              { title: 'لوحة الدور المباشرة للاستقبال', detail: 'تسجيل الحالات الفورية وتأكيد حضور حجوزات التطبيق دون ازدحام.' },
+              { title: 'الفوترة وتقارير الإيرادات', detail: 'متابعة المدفوعات النقدية والإلكترونية وتقارير الإيرادات اليومية.' },
+              { title: 'الحوكمة وسجلات الأمان', detail: 'صلاحيات دقيقة حسب الدور، إدارة المناوبات، وسجل تدقيق أمني شامل.' },
+            ],
+            ctaLabel: 'دخول لوحة الإدارة والطاقم',
+          },
+        ],
+      },
+      finalCta: {
+        badge: 'رعاية رقمية وحضورية على مدار الساعة',
+        title: 'هل أنت مستعد لتجربة رعاية صحية مترابطة؟',
+        subtitle: 'أنشئ حسابك كمريض خلال أقل من دقيقة أو سجّل الدخول للوصول إلى بوابتك الطبية.',
+        primaryBtn: 'ابدأ الآن مجاناً',
+        secondaryBtn: 'تسجيل الدخول',
+      },
     },
   },
 };

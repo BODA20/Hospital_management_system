@@ -4,6 +4,7 @@ import { app } from '../../app';
 // Mock Dependencies - These must be hoisted and setup before imports using them
 jest.mock('bcrypt', () => ({
   hash: jest.fn().mockResolvedValue('hashed_password_mock'),
+  hashSync: jest.fn().mockReturnValue('hashed_password_mock'),
   compare: jest.fn(),
 }));
 
@@ -151,14 +152,14 @@ describe('AUTH API CONTROLLER', () => {
         const res = await request(app).post('/api/v1/auth/signup').send({ ...VALID_SIGNUP_BODY, phone: '12345' });
         expect(res.status).toBe(400);
         expect(res.body.message).toBe('Validation Error');
-        expect(res.body.errors[0].message).toMatch(/must be at least 7 digits/i);
+        expect(res.body.errors[0].message).toMatch(/invalid phone number/i);
       });
 
       it('should return 400 when phone contains invalid characters', async () => {
         const res = await request(app).post('/api/v1/auth/signup').send({ ...VALID_SIGNUP_BODY, phone: 'abc-def-ghijk' });
         expect(res.status).toBe(400);
         expect(res.body.message).toBe('Validation Error');
-        expect(res.body.errors[0].message).toMatch(/valid number/i);
+        expect(res.body.errors[0].message).toMatch(/invalid phone number/i);
       });
     });
 

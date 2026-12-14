@@ -34,10 +34,11 @@ router.post('/verify-otp', authLimiter, validate(verifyOtpSchema), authControlle
 router.post('/resend-otp', authLimiter, validate(resendOtpSchema), authController.resendOTP);
 router.post('/login', authLimiter, validate(loginSchema), authController.login);
 router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
-router.post('/refresh', validate(refreshSchema), authController.refresh);
+router.post('/refresh', authLimiter, validate(refreshSchema), authController.refresh);
 
 router.patch(
   '/reset-password/:token',
+  authLimiter,
   validate(resetPasswordSchema),
   authController.resetPassword,
 );

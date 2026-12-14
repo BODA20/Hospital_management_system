@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { UserRole } from '../users/user.types';
+
+export const ALLOWED_STAFF_REQUEST_ROLES = ['doctor', 'nurse', 'receptionist'] as const;
 
 export const createStaffRequestBodySchema = z.object({
-  role: z.nativeEnum(UserRole, {
-    message: 'Invalid role selected',
+  role: z.enum(ALLOWED_STAFF_REQUEST_ROLES, {
+    message: 'Invalid role selected. Allowed roles: doctor, nurse, receptionist',
   }),
 });
 

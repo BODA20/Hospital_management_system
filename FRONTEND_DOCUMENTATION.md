@@ -228,11 +228,11 @@ CareOS uses **`localStorage`** for JWT persistence across browser sessions. Thre
 
 | Key | Value | Written By |
 |---|---|---|
-| `accessToken` | Short-lived JWT (15–60 min) | `AuthContext.login()` |
+| `accessToken` | Short-lived JWT (`15m` lifetime) | `AuthContext.login()` |
 | `refreshToken` | Long-lived refresh JWT | `AuthContext.login()` |
 | `user` | Serialized `User` object (JSON) | `AuthContext.login()` |
 
-> **Security Note:** `localStorage` is XSS-accessible. The backend enforces `HttpOnly` refresh cookies as an additional layer. The frontend also sends `withCredentials: true` on the Axios instance to support cookie-based refresh.
+> **Authentication Transport Note:** Tokens are returned **JSON-only** (`{ accessToken, refreshToken }`) from `/api/v1/auth/login` and `/api/v1/auth/refresh` — the backend does **not** set `HttpOnly` cookies. Protected requests must send `Authorization: Bearer <accessToken>` in the request header.
 
 ### 4.2 Session Hydration on Page Refresh
 
@@ -475,7 +475,7 @@ All API communication goes through a single configured Axios instance.
 ```typescript
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,    // Defaults to '/api/v1' (proxied by Vite)
-  withCredentials: true,    // Send cookies with cross-origin requests
+  withCredentials: true,    // CORS credential support; auth uses Authorization: Bearer <token>
   headers: { 'Content-Type': 'application/json' },
 });
 ```
@@ -678,7 +678,7 @@ All services use the shared `apiClient` Axios instance. All responses follow `Ap
 | `forgotPassword(email)` | POST | `/auth/forgot-password` | Send reset email |
 | `resetPassword(token, password)` | PATCH | `/auth/reset-password/:token` | Set new password |
 | `changePassword(current, new)` | PATCH | `/auth/change-password` | Change own password |
-| `requestChangeEmail(newEmail)` | PATCH | `/auth/change-email` | Request email change |
+| `requestChangeEmail(newEmail, currentPassword)` | PATCH | `/auth/change-email` | Request email change (requires password) |
 | `verifyNewEmail(token)` | GET | `/auth/verify-email/:token` | Confirm email change |
 | `getMe()` | GET | `/users/me` | Fetch current user profile |
 | `updateProfile(data)` | PATCH | `/users/me` | Update name/phone |
@@ -689,7 +689,7 @@ All services use the shared `apiClient` Axios instance. All responses follow `Ap
 |---|---|---|---|
 | `getStaffMembers()` | GET | `/admins/staff` | All staff accounts |
 | `createStaffAccount(data)` | POST | `/admins/staff/create` | Create staff member |
-| `assignDepartment(doctor_id, dept_id)` | PUT | `/admins/assign-department` | Link doctor to dept |
+| `assignDepartment(doctor_id, department_id)` | PUT | `/admins/assign-department` | Link doctor to dept (`{ doctor_id, department_id }`) |
 | `reassignShift(userId, shift)` | PATCH | `/shifts` | Update staff shift |
 | `getSecurityLogs(params)` | GET | `/audit/security-logs` | Audit log entries |
 | `getAdminSummary()` | GET | `/dashboard/admin-summary` | KPI stats |
@@ -700,7 +700,7 @@ All services use the shared `apiClient` Axios instance. All responses follow `Ap
 | `getAllApplications()` | GET | `/staff-applications` | All applications |
 | `processApplication(id, status, reason)` | PATCH | `/staff-applications/:id` | Approve or reject |
 | `getStaffRequests()` | GET | `/staff-requests` | Operational requests |
-| `createOperationalRequest(role)` | POST | `/staff-requests` | Submit new request |
+| `createOperationalRequest(data)` | POST | `/staff-requests` | Submit request (`{ request_type, description }`) |
 | `approveStaffRequest(id)` | PATCH | `/staff-requests/:id/approve` | Approve request |
 | `rejectStaffRequest(id, reason)` | PATCH | `/staff-requests/:id/reject` | Reject request |
 
@@ -714,10 +714,12 @@ All services use the shared `apiClient` Axios instance. All responses follow `Ap
 | `getDoctorAppointments()` | GET | `/appointments/doctor` | All doctor appointments |
 | `getAllAppointments()` | GET | `/appointments` | Admin: all appointments |
 | `updateAppointmentStatus(id, status)` | PATCH | `/appointments/:id/status` | Change status |
+| `checkInAppointment(id)` | PATCH | `/appointments/:id/check-in` | Reception check-in |
 | `completeAppointment(id)` | PATCH | `/appointments/:id/complete` | Mark complete |
 | `rescheduleAppointment(id, data)` | PATCH | `/appointments/:id/reschedule` | Reschedule |
 | `confirmByToken(token, id)` | POST | `/appointments/confirm` | Token-based confirm |
 | `cancelByToken(token, id)` | POST | `/appointments/cancel` | Token-based cancel |
+| `publicAction(token, action)` | POST | `/appointments/public-action` | Signed email confirm/cancel action |
 
 ### 8.4 `billingService`
 
@@ -744,11 +746,13 @@ All services use the shared `apiClient` Axios instance. All responses follow `Ap
 | Method | HTTP | Endpoint | Description |
 |---|---|---|---|
 | `getDoctors()` | GET | `/reception/doctors` | Available doctors |
+| `searchPatients(q)` | GET | `/reception/patients/search` | Typeahead patient search |
 | `getTodayQueue(date)` | GET | `/reception/queue/today` | Today's queue |
 | `registerPatient(data)` | POST | `/reception/patients` | Walk-in registration |
 | `bookWalkIn(data)` | POST | `/reception/book-walk-in` | Book walk-in |
 | `getBookedSlots(doctorId, date)` | GET | `/reception/doctors/:id/booked-slots` | Availability |
 | `checkIn(appointmentId)` | PATCH | `/reception/queue/:id/check-in` | Patient check-in |
+| `markAppointmentPaid(id, status)` | PATCH | `/reception/appointments/:id/pay` | Record cash/online payment |
 
 ### 8.7 `visitService`
 
@@ -779,16 +783,32 @@ All services use the shared `apiClient` Axios instance. All responses follow `Ap
 | `getDoctorById(id)` | GET | `/doctors/:id` | Single doctor |
 | `getMyDoctorProfile()` | GET | `/doctors/me` | Own doctor profile |
 | `updateMyDoctorProfile(data)` | PATCH | `/doctors/me` | Update doctor profile |
+| `getDoctorAppointments()` | GET | `/doctors/my-appointments` | Doctor's own appointments |
+| `getDoctorNotes()` | GET | `/doctors/notes` | Doctor's clinical notes |
 | `getAvailableSlots(doctorId, date)` | GET | `/doctors/:id/available-slots` | Booking slots |
 | `getAllNurses()` | GET | `/nurses` | All nurse profiles |
 | `createNurse(data)` | POST | `/nurses` | Create nurse |
 | `getMyPatientProfile()` | GET | `/patients/me` | Own patient profile |
+| `getMyPatientAppointments()` | GET | `/patients/me/appointments` | Own appointment history |
+| `getMyPatientRecords()` | GET | `/patients/me/records` | Own medical records |
+| `getMyPatientVitals()` | GET | `/patients/me/vitals` | Own vitals history |
 | `getAllPatients(params)` | GET | `/patients` | Paginated patients |
 | `createPatient(data)` | POST | `/patients` | Create patient |
 | `getPatientById(id)` | GET | `/patients/:id` | Single patient |
 | `getDepartments()` | GET | `/departments` | All departments |
-| `createDepartment(data)` | POST | `/departments` | Create department |
+| `getDepartmentDoctors(deptId)` | GET | `/departments/:departmentId/doctors` | Doctors in department |
+| `createDepartment(data)` | POST | `/departments` | Create department (`{ name_en, name_ar }`) |
 | `deleteDepartment(id)` | DELETE | `/departments/:id` | Delete department |
+
+### 8.9 `notificationService`
+
+| Method | HTTP | Endpoint | Description |
+|---|---|---|---|
+| `getNotifications()` | GET | `/notifications` | List user's notifications |
+| `getUnreadCount()` | GET | `/notifications/unread-count` | Unread badge count |
+| `markAsRead(id)` | PATCH | `/notifications/:id/read` | Mark single notification read |
+| `markAllAsRead()` | PATCH | `/notifications/read-all` | Mark all notifications read |
+| `streamNotifications()` | GET (SSE) | `/notifications/stream` | Real-time Server-Sent Events stream |
 
 ---
 
@@ -1122,7 +1142,7 @@ CareOS uses **React Context API** — no Redux or Zustand. State surface is inte
 ### `auth.types.ts`
 
 ```typescript
-type UserRole = 'admin' | 'doctor' | 'nurse' | 'patient' | 'receptionist';
+type UserRole = 'owner' | 'admin' | 'doctor' | 'nurse' | 'patient' | 'receptionist';
 
 interface User {
   id: number;
@@ -1159,7 +1179,8 @@ interface ApiErrorResponse {
 ```typescript
 type AppointmentStatus =
   | 'pending' | 'confirmed' | 'scheduled'
-  | 'completed' | 'cancelled' | 'no_show';
+  | 'checked_in' | 'with_nurse' | 'in_consultation' | 'in_progress'
+  | 'completed' | 'cancelled' | 'no_show' | 'missed';
 
 interface Appointment {
   id: number;
@@ -1202,7 +1223,7 @@ interface Visit {
   patient_id: number;
   doctor_id: number;
   appointment_id?: number | null;
-  reason_for_visit: string;
+  chief_complaint: string;
   diagnosis: string;
   treatment_plan?: string | null;
   notes?: string | null;
@@ -1216,7 +1237,8 @@ interface Visit {
 ### `billing.types.ts`
 
 ```typescript
-type PaymentMethod = 'cash' | 'card' | 'stripe';
+// Stripe Checkout sessions are created via POST /billing/:id/create-checkout-session
+type PaymentMethod = 'cash' | 'card';
 
 interface Invoice {
   id: number;
@@ -1224,7 +1246,7 @@ interface Invoice {
   visit_id?: number | null;
   total_amount: number;
   final_amount: number;
-  status: 'unpaid' | 'paid' | 'cancelled';
+  status: 'pending' | 'paid' | 'cancelled';
   paid_at?: string | null;
   payment_method?: PaymentMethod | null;
   items?: InvoiceItem[];

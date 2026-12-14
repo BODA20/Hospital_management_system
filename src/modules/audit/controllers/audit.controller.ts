@@ -13,11 +13,14 @@ import * as auditService from '../services/audit.service';
 export const getSecurityLogs = asyncHandler(async (req: Request, res: Response) => {
   const { action_type, search, limit } = req.query;
 
+  const rawLimit = limit ? Number(limit) : 100;
+  const boundedLimit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 100) : 100;
+
   try {
     const logs = await auditService.getSecurityLogs({
       action_type: action_type as string | undefined,
       search:      search      as string | undefined,
-      limit:       limit       ? Number(limit) : 1000,
+      limit:       boundedLimit,
     });
 
     res.status(200).json({

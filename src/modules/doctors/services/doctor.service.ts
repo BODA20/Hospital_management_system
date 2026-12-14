@@ -70,20 +70,36 @@ export const adminUpdateDoctor = async (doctorId: number, body: UpdateDoctorInpu
   return doctorsRepo.updateByUserId(doctor.user_id, body);
 };
 
+const sanitizePublicDoctor = (doctor: any) => {
+  if (!doctor) return doctor;
+  const { email: _email, phone: _phone, password_hash: _ph, ...safeDoctor } = doctor;
+  if (safeDoctor.user && typeof safeDoctor.user === 'object') {
+    const { id, full_name, role, assigned_shift } = safeDoctor.user;
+    safeDoctor.user = {
+      ...(id !== undefined ? { id } : {}),
+      ...(full_name !== undefined ? { full_name } : {}),
+      ...(role !== undefined ? { role } : {}),
+      ...(assigned_shift !== undefined ? { assigned_shift } : {}),
+    };
+  }
+  return safeDoctor;
+};
+
 // PUBLIC: GET ALL DOCTORS
 export const getAllDoctors = async (query: any = {}) => {
   const filters = {
     specialization: query.specialization as string,
     name: query.name as string,
   };
-  return doctorsRepo.getAllDoctors(filters);
+  const doctors = await doctorsRepo.getAllDoctors(filters);
+  return doctors.map(sanitizePublicDoctor);
 };
 
 // PUBLIC: GET DOCTOR BY ID
 export const getDoctorById = async (id: number) => {
   const doctor = await doctorsRepo.findById(id);
   if (!doctor) throw new appError('Doctor not found', 404);
-  return doctor;
+  return sanitizePublicDoctor(doctor);
 };
 
 // PROTECTED: GET DOCTOR APPOINTMENTS

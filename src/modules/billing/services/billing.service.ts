@@ -51,16 +51,23 @@ export const processPayment = async (
     throw new appError('Cannot pay a cancelled invoice', 422);
   }
 
-  return await billingRepo.processPayment(invoice_id, payment_method);
+  const result = await billingRepo.processPayment(invoice_id, payment_method);
+  if (!result) {
+    throw new appError('Invoice cannot be paid (already paid or cancelled)', 422);
+  }
+  return result;
 };
 
 export const getPatientInvoices = async (patientId: number, requesterId: number, requesterRole: string) => {
-  // IDOR Guard: Patients can only see their own invoices
+  const isBillingStaff = ['admin', 'owner', 'receptionist'].includes(requesterRole);
+  // IDOR Guard: Patients can only see their own invoices; non-billing roles are denied
   if (requesterRole === 'patient') {
     const patientProfile = await patientRepo.findByUserId(requesterId);
     if (!patientProfile || patientProfile.id !== patientId) {
       throw new appError('You do not have permission to view these invoices', 403);
     }
+  } else if (!isBillingStaff) {
+    throw new appError('You do not have permission to view these invoices', 403);
   }
   
   return await billingRepo.getPatientInvoices(patientId);
@@ -106,6 +113,22 @@ export const getOrCreateInvoiceForCheckout = async (
     throw new appError(`Invoice or Appointment with ID ${rawId} not found`, 404);
   }
 
+  // Ownership check MUST happen BEFORE creating any invoice rows
+  const isBillingStaff = ['admin', 'owner', 'receptionist'].includes(requesterRole);
+  if (requesterRole === 'patient') {
+    const patientProfile = await patientRepo.findByUserId(requesterId);
+    if (!patientProfile || patientProfile.id !== appointment.patient_id) {
+      throw new appError('You do not have permission to pay for this appointment', 403);
+    }
+  } else if (requesterRole === 'doctor') {
+    const doctorProfile = await db('doctors').where({ user_id: requesterId }).first();
+    if (!doctorProfile || doctorProfile.id !== appointment.doctor_id) {
+      throw new appError('You do not have permission to create checkout for this appointment', 403);
+    }
+  } else if (!isBillingStaff) {
+    throw new appError('You do not have permission to pay for this appointment', 403);
+  }
+
   // 3. Check if an invoice already exists for this patient & appointment
   let linkedInvoice = await db('invoices')
     .where({ patient_id: appointment.patient_id })
@@ -118,31 +141,33 @@ export const getOrCreateInvoiceForCheckout = async (
     .first();
 
   if (!linkedInvoice) {
-    const doctor = await db('doctors').where({ id: appointment.doctor_id }).first();
-    const fee = doctor?.consultation_fee ? Number(doctor.consultation_fee) : 150;
+    linkedInvoice = await db.transaction(async (trx) => {
+      const doctor = await trx('doctors').where({ id: appointment.doctor_id }).first();
+      const fee = doctor?.consultation_fee ? Number(doctor.consultation_fee) : 150;
 
-    const invoiceNo = `INV-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
-    const [created] = await db('invoices')
-      .insert({
-        invoice_no: invoiceNo,
-        patient_id: appointment.patient_id,
-        total_amount: fee,
-        discount: 0,
-        tax: 0,
-        final_amount: fee,
-        status: 'pending',
-      })
-      .returning('*');
+      const invoiceNo = await billingRepo.generateInvoiceNo(trx);
+      const [created] = await trx('invoices')
+        .insert({
+          invoice_no: invoiceNo,
+          patient_id: appointment.patient_id,
+          total_amount: fee,
+          discount: 0,
+          tax: 0,
+          final_amount: fee,
+          status: 'pending',
+        })
+        .returning('*');
 
-    await db('invoice_items').insert({
-      invoice_id: created.id,
-      description: `Consultation Fee (${doctor?.specialization || 'Medical Specialist'})`,
-      quantity: 1,
-      unit_price: fee,
-      line_total: fee,
+      await trx('invoice_items').insert({
+        invoice_id: created.id,
+        description: `Consultation Fee (${doctor?.specialization || 'Medical Specialist'})`,
+        quantity: 1,
+        unit_price: fee,
+        line_total: fee,
+      });
+
+      return created;
     });
-
-    linkedInvoice = created;
   }
 
   return await getInvoiceDetails(linkedInvoice.id, requesterId, requesterRole);

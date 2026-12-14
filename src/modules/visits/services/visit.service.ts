@@ -71,6 +71,10 @@ export const getAllVisits = async () => {
   return visitRepo.getAllVisits();
 };
 
+export const getByAppointmentId = async (appointmentId: number) => {
+  return visitRepo.getByAppointmentId(appointmentId);
+};
+
 // ─── Get Single Visit Details ──────────────────────────────────────────────────
 export const getVisitById = async (id: number) => {
   const visit = await visitRepo.getVisitDetails(id);
@@ -112,10 +116,21 @@ export const getDoctorVisits = async (doctorUserId: number) => {
 };
 
 // ─── Update Visit ──────────────────────────────────────────────────────────────
-export const updateVisit = async (id: number, body: UpdateVisitInput) => {
+export const updateVisit = async (
+  id: number,
+  body: UpdateVisitInput,
+  user?: { id: number; role: string },
+) => {
   const visit = await visitRepo.findRawById(id);
   if (!visit) {
     throw new appError(`Visit with ID ${id} not found`, 404);
+  }
+
+  if (user?.role === 'doctor') {
+    const doctor = await doctorRepo.findByUserId(user.id);
+    if (!doctor || visit.doctor_id !== doctor.id) {
+      throw new appError('You are not authorized to update this visit', 403);
+    }
   }
 
   // Business rule: cannot reopen a completed/cancelled visit
@@ -155,7 +170,7 @@ export const updateVisit = async (id: number, body: UpdateVisitInput) => {
         trx,
       );
 
-      return visitRepo.getVisitDetails(id);
+      return visitRepo.getVisitDetails(id, trx);
     });
   }
 
@@ -283,6 +298,13 @@ export const completeVisit = async (visitId: number, user?: any) => {
     throw new appError(`Visit with ID ${visitId} not found`, 404);
   }
 
+  if (user?.role === 'doctor') {
+    const doctor = await doctorRepo.findByUserId(user.id);
+    if (!doctor || visit.doctor_id !== doctor.id) {
+      throw new appError('You are not authorized to complete this visit', 403);
+    }
+  }
+
   return await db.transaction(async (trx) => {
     const checkOutAt = new Date().toISOString();
 
@@ -295,7 +317,7 @@ export const completeVisit = async (visitId: number, user?: any) => {
 
     // Update associated appointment status if present
     if (visit.appointment_id) {
-      await appoRepo.updateStatus(visit.appointment_id, 'completed', user);
+      await appoRepo.updateStatus(visit.appointment_id, 'completed', undefined, trx);
     }
 
     // Auto-generate initial invoice if missing
@@ -309,6 +331,6 @@ export const completeVisit = async (visitId: number, user?: any) => {
       trx,
     );
 
-    return visitRepo.getVisitDetails(visitId);
+    return visitRepo.getVisitDetails(visitId, trx);
   });
 };

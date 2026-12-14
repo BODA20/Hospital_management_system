@@ -22,20 +22,25 @@ billingRouter.get(
 
 billingRouter.get(
   '/patient/:patientId',
+  restrictTo('admin', 'receptionist', 'patient'),
   billingController.getPatientInvoices
 );
 
-// Revenue report (admin & receptionist & patient view)
+// Revenue report (admin & receptionist only)
 billingRouter.get(
   '/reports/daily-revenue',
-  restrictTo('admin', 'receptionist', 'patient', 'doctor'),
+  restrictTo('admin', 'receptionist'),
   billingController.getDailyRevenue
 );
 
 // ── Dynamic :id routes & action endpoints ─────────────────────────────────────
 
 // Retrieve a single invoice with its items
-billingRouter.get('/:id', billingController.getInvoiceById);
+billingRouter.get(
+  '/:id',
+  restrictTo('admin', 'receptionist', 'patient'),
+  billingController.getInvoiceById
+);
 
 // Add a line item to an invoice
 billingRouter.post(

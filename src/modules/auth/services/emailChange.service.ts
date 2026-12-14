@@ -40,7 +40,7 @@ export const requestChangeEmail = async (
 
   await cache.set(emailChangeKey(hashedToken), { userId, newEmail }, EMAIL_CHANGE_TTL_SECONDS);
 
-  const verifyURL = `${process.env.APP_URL}/api/users/verify-email/${token}`;
+  const verifyURL = `${process.env.APP_URL}/api/v1/auth/verify-email/${token}`;
   await new Email({ email: newEmail }, verifyURL).sendEmailChangeVerification();
 
   return { message: 'Verification email sent' };

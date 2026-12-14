@@ -80,7 +80,7 @@ export const MedicalRecordsView: React.FC = () => {
                     <FileText className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-slate-900 text-base">{record.reason_for_visit || 'General Consultation'}</h3>
+                    <h3 className="font-bold text-slate-900 text-base">{record.chief_complaint || record.reason_for_visit || 'General Consultation'}</h3>
                     <p className="text-xs text-slate-400">Visit Date: {formatDate(record.created_at || record.check_in_at)}</p>
                   </div>
                 </div>

@@ -18,7 +18,6 @@ export const Topbar: React.FC<TopbarProps> = ({ onMobileMenuClick }) => {
     switch (user.role) {
       case 'owner':        return '/admin/users';
       case 'admin':        return '/admin/users';
-      case 'owner':        return '/admin/users';
       case 'doctor':       return '/doctor/profile';
       case 'nurse':        return '/nurse/profile';
       case 'patient':      return '/patient/profile';

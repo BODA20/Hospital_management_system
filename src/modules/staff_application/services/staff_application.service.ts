@@ -6,6 +6,8 @@ import * as nurseRepo from '../../nurses/repositories/nurse.repository';
 import * as patientRepo from '../../patients/repositories/patient.repository';
 import db from '../../../config/db';
 import logger from '../../../common/utils/logger';
+import * as cache from '../../../common/services/redisCache.service';
+import { buildAuthUserKey } from '../../../common/middleware/auth';
 
 import { Email } from '../../../common/utils/email';
 
@@ -108,6 +110,9 @@ export const processApplication = async (applicationId: number, status: 'approve
         user_id:         application.user_id,
       };
     });
+    if (status === 'approved') {
+      await cache.del(buildAuthUserKey(application.user_id));
+    }
   } catch (error: any) {
     logger.error('CRASH IN PROCESS APPLICATION', { error: error instanceof Error ? error.message : error });
     throw new appError(error.message || 'Failed to process staff application', 500);

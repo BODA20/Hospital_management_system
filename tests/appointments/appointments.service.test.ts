@@ -70,10 +70,13 @@ describe('SERVICE: appointmentsService (Business Logic Layer)', () => {
       it('should create an appointment with scheduled status', async () => {
         const result = await appointmentsService.createAppointment(1, VALID_BOOK_BODY);
         expect(result).toEqual(MOCK_APPOINTMENT);
-        expect(mockedAppointmentsRepo.createAppointment).toHaveBeenCalledWith(expect.objectContaining({
-          status: expect.stringMatching(/pending|scheduled|confirmed/),
-          patient_id: 1,
-        }));
+        expect(mockedAppointmentsRepo.createAppointment).toHaveBeenCalledWith(
+          expect.objectContaining({
+            status: expect.stringMatching(/pending|scheduled|confirmed/),
+            patient_id: 1,
+          }),
+          expect.anything(),
+        );
       });
 
       it('should verify doctor availability before booking', async () => {

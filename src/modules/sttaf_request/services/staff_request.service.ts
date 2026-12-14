@@ -6,6 +6,8 @@ import * as nurseRepo from '../../nurses/repositories/nurse.repository';
 import * as patientRepo from '../../patients/repositories/patient.repository';
 import db from '../../../config/db';
 import logger from '../../../common/utils/logger';
+import * as cache from '../../../common/services/redisCache.service';
+import { buildAuthUserKey } from '../../../common/middleware/auth';
 
 export const getStaffRequest = async (userId: number) => {
   try {
@@ -47,7 +49,7 @@ export const approveRequest = async (requestId: number, adminId: number) => {
   }
 
   try {
-    return await db.transaction(async (trx) => {
+    const updated = await db.transaction(async (trx) => {
       // 1. update request
       await staffRepo.updateStatus(requestId, {
         status: 'approved',
@@ -128,6 +130,8 @@ export const approveRequest = async (requestId: number, adminId: number) => {
 
       return { message: 'Request approved successfully' };
     });
+    await cache.del(buildAuthUserKey(request.user_id));
+    return updated;
   } catch (error: any) {
     logger.error('CRASH IN APPROVE REQUEST', { error: error instanceof Error ? error.message : error });
     throw new appError(error.message || 'Failed to provision staff profile', 500);

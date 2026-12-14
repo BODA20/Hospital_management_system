@@ -113,6 +113,6 @@ export const getMetricsSummary = asyncHandler(async (req: Request, res: Response
     });
   } catch (dbError: any) {
     console.error('👉 [CRITICAL METRICS CRASH DETAILED]:', dbError.message, dbError.stack);
-    res.status(500).json({ status: 'error', message: dbError.message, stack: dbError.stack });
+    throw dbError;
   }
 });

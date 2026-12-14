@@ -25,6 +25,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 
 export const app = express();
+app.set('trust proxy', 1);
 
 const defaultOrigins = [
   'http://localhost:3000',
@@ -35,13 +36,13 @@ const defaultOrigins = [
   'http://127.0.0.1:3001',
 ];
 const envOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim())
+  ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
   : [];
-const staticAllowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
+const frontendOrigin = process.env.FRONTEND_URL ? [process.env.FRONTEND_URL.trim()] : [];
+const staticAllowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins, ...frontendOrigin]));
 
-// Allow all *.vercel.app preview/production deployments via regex
-// This avoids needing to add a new origin every Vercel deployment
-const vercelPattern = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/;
+// Restrict Vercel origins strictly to this project's own frontend deployment pattern
+const projectVercelPattern = /^https:\/\/hospital-management-system(-[a-z0-9-]+)?\.vercel\.app$/;
 
 app.use(helmet());
 app.use(
@@ -49,10 +50,10 @@ app.use(
     origin: (origin, callback) => {
       // Allow non-browser requests (curl, Postman, server-to-server)
       if (!origin) return callback(null, true);
-      // Allow static list (localhost, explicit ALLOWED_ORIGINS)
+      // Allow explicit origins (localhost, ALLOWED_ORIGINS, FRONTEND_URL)
       if (staticAllowedOrigins.includes(origin)) return callback(null, true);
-      // Allow any Vercel preview or production deployment
-      if (vercelPattern.test(origin)) return callback(null, true);
+      // Allow only this project's own Vercel preview/production deployments
+      if (projectVercelPattern.test(origin)) return callback(null, true);
       callback(new Error(`CORS: origin '${origin}' not allowed`));
     },
     credentials: true,
@@ -60,7 +61,6 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
   })
 );
-app.use(express.json({ limit: '10kb' }));
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, 
   max: 100, 
@@ -70,10 +70,11 @@ const globalLimiter = rateLimit({
 });
 app.use('/api', globalLimiter);
 
+// Stripe webhook MUST be mounted BEFORE express.json() so signature verification receives the raw Buffer
 app.use('/api/v1/billing/webhooks/stripe', express.raw({ type: 'application/json' }), stripeWebhookRouter);
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '10kb' }));
+app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
 

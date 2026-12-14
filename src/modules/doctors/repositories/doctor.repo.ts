@@ -44,7 +44,10 @@ export const findById = async (id: number, trx?: Knex.Transaction) => {
   const doctor = await withDepartment(trx).where('d.id', id).first();
   if (doctor) {
     const query = trx ? trx('users') : db('users');
-    const user = await query.where('id', doctor.user_id).first();
+    const user = await query
+      .where('id', doctor.user_id)
+      .select('id', 'full_name', 'role', 'assigned_shift')
+      .first();
     doctor.user = user;
   }
   return doctor;
@@ -70,7 +73,7 @@ export const updateByUserId = async (userId: number, data: UpdateDoctorInput, tr
 export const getAllDoctors = async (filters: { specialization?: string; name?: string } = {}) => {
   const query = withDepartment()
     .leftJoin('users as u', 'd.user_id', 'u.id')
-    .select('u.full_name', 'u.email', 'u.phone', 'u.role')
+    .select('u.full_name', 'u.role', 'u.assigned_shift')
     .where('u.role', 'doctor');
 
   if (filters.specialization) {

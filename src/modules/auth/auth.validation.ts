@@ -58,12 +58,12 @@ export const refreshSchema = z
   })
   .strict();
 
-export const changeEmailSchema = z.object({
-  body: z.object({
+export const changeEmailSchema = z
+  .object({
     newEmail: z.string().email(),
     currentPassword: z.string().min(1, 'Current password is required'),
-  }),
-});
+  })
+  .strict();
 
 export const verifyOtpSchema = z
   .object({
@@ -84,6 +84,6 @@ export type ChangePasswordDTO = z.infer<typeof changePasswordSchema>;
 export type ForgotPasswordDTO = z.infer<typeof forgotPasswordSchema>;
 export type RefreshDTO = z.infer<typeof refreshSchema>;
 export type ResetPasswordDTO = z.infer<typeof resetPasswordSchema>;
-export type ChangeEmailDTO = z.infer<typeof changeEmailSchema>['body'];
+export type ChangeEmailDTO = z.infer<typeof changeEmailSchema>;
 export type VerifyOtpDTO = z.infer<typeof verifyOtpSchema>;
 export type ResendOtpDTO = z.infer<typeof resendOtpSchema>;

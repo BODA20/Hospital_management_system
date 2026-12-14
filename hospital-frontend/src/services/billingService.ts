@@ -1,6 +1,18 @@
 import { apiClient } from './apiClient';
 import { ApiResponse } from '../types/api.types';
-import { Invoice } from '../types/billing.types';
+import { Invoice, InvoiceItem } from '../types/billing.types';
+
+export interface DailyRevenueReport {
+  date: string;
+  revenue: number;
+  count?: number;
+}
+
+export interface AddInvoiceItemInput {
+  description: string;
+  quantity: number;
+  unit_price: number;
+}
 
 // All billing routes are served under /api/v1/billing (mounted in app.ts)
 const BASE = '/billing';
@@ -18,7 +30,7 @@ export const billingService = {
     return res.data;
   },
 
-  async getDailyRevenue(): Promise<ApiResponse<any[]>> {
+  async getDailyRevenue(): Promise<ApiResponse<DailyRevenueReport[]>> {
     const res = await apiClient.get(`${BASE}/reports/daily-revenue`);
     return res.data;
   },
@@ -28,7 +40,7 @@ export const billingService = {
     return res.data;
   },
 
-  async addInvoiceItem(invoiceId: number, data: { description: string; quantity: number; unit_price: number }): Promise<ApiResponse<any>> {
+  async addInvoiceItem(invoiceId: number, data: AddInvoiceItemInput): Promise<ApiResponse<InvoiceItem>> {
     const res = await apiClient.post(`${BASE}/${invoiceId}/items`, data);
     return res.data;
   },
@@ -40,14 +52,8 @@ export const billingService = {
   },
 
   /** Initiate a Stripe checkout session for an invoice */
-  async createCheckoutSession(invoiceId: number, overrideToken?: string): Promise<ApiResponse<{ checkout_url: string }>> {
-    const token = overrideToken ||
-      localStorage.getItem('accessToken') ||
-      localStorage.getItem('token') ||
-      sessionStorage.getItem('accessToken') ||
-      sessionStorage.getItem('token') || '';
-    const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
-    const res = await apiClient.post(`${BASE}/${invoiceId}/create-checkout-session`, {}, { headers });
+  async createCheckoutSession(invoiceId: number): Promise<ApiResponse<{ checkout_url: string }>> {
+    const res = await apiClient.post(`${BASE}/${invoiceId}/create-checkout-session`, {});
     return res.data;
   },
 };

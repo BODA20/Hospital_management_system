@@ -178,7 +178,7 @@ export const rescheduleAppointment = asyncHandler(async (req: any, res: Response
   });
 });
 
-// ─── REQ 3: Confirm Attendance (email CTA – no auth required) ─────────────────
+// ─── REQ 3: Confirm Attendance (email CTA / authenticated patient) ──────────
 export const confirmAttendance = asyncHandler(async (req: any, res: Response) => {
   const appointmentId = Number(req.params.id);
   if (!appointmentId || isNaN(appointmentId)) {
@@ -186,7 +186,8 @@ export const confirmAttendance = asyncHandler(async (req: any, res: Response) =>
     return;
   }
 
-  await service.setAttendanceStatus(appointmentId, 'confirmed_by_patient');
+  const actionToken = String(req.query?.token || req.body?.token || '').trim() || undefined;
+  await service.setAttendanceStatus(appointmentId, 'confirmed_by_patient', req.user, actionToken);
 
   res.status(200).send(`
     <html><body style="font-family:'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f0fdf4;margin:0;">
@@ -200,7 +201,7 @@ export const confirmAttendance = asyncHandler(async (req: any, res: Response) =>
   `);
 });
 
-// ─── REQ 3: Cancel Appointment by Patient (email CTA – no auth required) ──────
+// ─── REQ 3: Cancel Appointment by Patient (email CTA / authenticated patient)
 export const cancelByPatient = asyncHandler(async (req: any, res: Response) => {
   const appointmentId = Number(req.params.id);
   if (!appointmentId || isNaN(appointmentId)) {
@@ -208,7 +209,8 @@ export const cancelByPatient = asyncHandler(async (req: any, res: Response) => {
     return;
   }
 
-  await service.cancelByPatientEmail(appointmentId);
+  const actionToken = String(req.query?.token || req.body?.token || '').trim() || undefined;
+  await service.cancelByPatientEmail(appointmentId, req.user, actionToken);
 
   res.status(200).send(`
     <html><body style="font-family:'Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#fef2f2;margin:0;">

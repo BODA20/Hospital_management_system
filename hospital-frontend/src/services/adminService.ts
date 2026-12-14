@@ -1,15 +1,67 @@
 import { apiClient } from './apiClient';
 import { ApiResponse } from '../types/api.types';
+import { User, UserRole } from '../types/auth.types';
 import { AdminSummaryStats, SecurityLog, StaffApplication } from '../types/dashboard.types';
+
+export interface StaffMember extends User {
+  department_id?: number | null;
+  department_name?: string | null;
+  specialization?: string | null;
+  license_number?: string | null;
+}
+
+export interface CreateStaffPayload {
+  full_name: string;
+  email: string;
+  phone?: string;
+  role: UserRole | string;
+  assigned_shift?: 'Morning' | 'Night' | 'morning' | 'night' | 'evening' | string;
+  password?: string;
+  department_id?: number | string;
+  specialization?: string;
+}
+
+export interface DashboardStatsData {
+  range?: { start: string; end: string; label: string };
+  kpis?: Record<string, unknown>;
+  series?: Array<Record<string, unknown>>;
+}
+
+export interface MetricsSummaryData {
+  patientsCount: number;
+  staffCount: number;
+  pendingRequestsCount: number;
+  securityLogsCount: number;
+  shiftDistribution: Array<{ assigned_shift: string; count: number }>;
+  departments_breakdown: Array<{ id: number; name: string; staff: unknown[] }>;
+}
+
+export interface SubmitStaffApplicationPayload {
+  requested_role: 'doctor' | 'nurse' | 'receptionist';
+  requested_shift: 'Morning' | 'Night';
+  specialization_notes?: string;
+}
+
+export interface StaffRequest {
+  id: number;
+  user_id: number;
+  role?: string;
+  requested_role?: string;
+  request_type?: string | null;
+  description?: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+  updated_at?: string;
+}
 
 export const adminService = {
   // Staff management
-  async getStaffMembers(): Promise<ApiResponse<any[]>> {
+  async getStaffMembers(): Promise<ApiResponse<StaffMember[]>> {
     const res = await apiClient.get('/admins/staff');
     return res.data;
   },
 
-  async createStaffAccount(data: any): Promise<ApiResponse<any>> {
+  async createStaffAccount(data: CreateStaffPayload): Promise<ApiResponse<StaffMember>> {
     const payload = {
       full_name: data.full_name?.trim(),
       email: data.email?.toLowerCase().trim(),
@@ -47,18 +99,18 @@ export const adminService = {
     return res.data;
   },
 
-  async getDashboardStats(params?: { period?: string; startDate?: string; endDate?: string }): Promise<ApiResponse<any>> {
+  async getDashboardStats(params?: { period?: string; startDate?: string; endDate?: string }): Promise<ApiResponse<DashboardStatsData>> {
     const res = await apiClient.get('/dashboard/stats', { params });
     return res.data;
   },
 
-  async getMetricsSummary(): Promise<ApiResponse<any>> {
+  async getMetricsSummary(): Promise<ApiResponse<MetricsSummaryData>> {
     const res = await apiClient.get('/metrics/summary');
     return res.data;
   },
 
   // Staff Applications
-  async submitStaffApplication(data: any): Promise<ApiResponse<StaffApplication>> {
+  async submitStaffApplication(data: SubmitStaffApplicationPayload): Promise<ApiResponse<StaffApplication>> {
     const res = await apiClient.post('/staff-applications', data);
     return res.data;
   },
@@ -79,7 +131,7 @@ export const adminService = {
   },
 
   // Operational Requests
-  async getStaffRequests(): Promise<ApiResponse<any[]>> {
+  async getStaffRequests(): Promise<ApiResponse<StaffRequest[]>> {
     const res = await apiClient.get('/staff-requests');
     return res.data;
   },

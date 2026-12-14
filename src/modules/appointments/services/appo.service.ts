@@ -1,8 +1,9 @@
+import crypto from 'crypto';
 import * as appointmentsRepo from '../repositories/appo.repo';
 import * as doctorsRepo from '../../doctors/repositories/doctor.repo';
 import * as patientRepo from '../../patients/repositories/patient.repository';
 import { appError } from '../../../common/errors/AppError';
-import { Email } from '../../../common/utils/email';
+import { Email, getAppointmentActionSecret } from '../../../common/utils/email';
 import logger from '../../../common/utils/logger';
 import db from '../../../config/db';
 
@@ -119,43 +120,43 @@ export const createAppointment = async (user: any, body: any) => {
     throw new appError('Appointment must be scheduled for a future date and time', 400);
   }
 
-  // 4. CONCURRENCY GUARD: Check Doctor Availability & Double-Booking
-  const isAvailable = await appointmentsRepo.checkAvailability(
-    doctor_id,
-    computedStartsAt,
-    appointment_date,
-    time_slot,
-  );
-  if (!isAvailable) {
-    throw new appError(
-      'Double Booking Conflict: This doctor already has an active appointment at the selected date and time slot.',
-      409,
-    );
-  }
-
-  // 5. Derive Department ID if not explicitly provided
+  // 4-6. CONCURRENCY GUARD & CREATE: Wrap availability check + insert in a transaction
   const deptId = department_id ?? doctor.department_id ?? null;
-
-  // 6. Normalise time_slot to canonical "HH:mm" format for consistent collision detection
-  // (walk-in always stores "HH:mm"; patient requests that arrive with a range "HH:mm - HH:mm"
-  //  or trailing seconds are trimmed here so the exact-match index can always fire).
   time_slot = time_slot ? time_slot.split('-')[0].trim().slice(0, 5) : time_slot;
-
-  // 6. Create Record
   const initialStatus = user.role === 'patient' ? 'pending' : 'confirmed';
 
-  const created = await appointmentsRepo.createAppointment({
-    patient_id,
-    doctor_id,
-    department_id: deptId,
-    appointment_date,
-    time_slot,
-    starts_at: computedStartsAt,
-    ends_at: computedEndsAt,
-    status: initialStatus,
-    booking_source: user?.role === 'patient' ? 'online' : (body.booking_source || 'online'),
-    reason: reason || null,
-    notes: notes || null,
+  const created = await db.transaction(async (trx) => {
+    const isAvailable = await appointmentsRepo.checkAvailability(
+      doctor_id,
+      computedStartsAt,
+      appointment_date,
+      time_slot,
+      undefined,
+      trx,
+    );
+    if (!isAvailable) {
+      throw new appError(
+        'Double Booking Conflict: This doctor already has an active appointment at the selected date and time slot.',
+        409,
+      );
+    }
+
+    return appointmentsRepo.createAppointment(
+      {
+        patient_id,
+        doctor_id,
+        department_id: deptId,
+        appointment_date,
+        time_slot,
+        starts_at: computedStartsAt,
+        ends_at: computedEndsAt,
+        status: initialStatus,
+        booking_source: user?.role === 'patient' ? 'online' : (body.booking_source || 'online'),
+        reason: reason || null,
+        notes: notes || null,
+      },
+      trx,
+    );
   });
 
   const fullRecord = await appointmentsRepo.findById(created.id);
@@ -178,6 +179,7 @@ export const createAppointment = async (user: any, body: any) => {
             process.env.FRONTEND_URL || 'http://localhost:3000',
           );
           await mailer.sendBookingConfirmation({
+            appointmentId: created.id,
             doctorName,
             department: deptName,
             appointmentDate: appointment_date,
@@ -396,7 +398,7 @@ export const updateStatus = async (
   return appointmentsRepo.findById(updated.id);
 };
 
-// ─── Reschedule Appointment (Admin / Doctor / Patient) ─────────────────────────
+// ─── Reschedule Appointment (Admin / Staff) ─────────────────────────────────
 export const rescheduleAppointment = async (
   appointmentId: number,
   user: any,
@@ -405,6 +407,13 @@ export const rescheduleAppointment = async (
   const appointment = await appointmentsRepo.findById(appointmentId);
   if (!appointment) {
     throw new appError('Appointment not found', 404);
+  }
+
+  if (user?.role === 'doctor') {
+    const doctor = await doctorsRepo.findByUserId(user.id);
+    if (!doctor || appointment.doctor_id !== doctor.id) {
+      throw new appError('You are not authorized to reschedule this appointment', 403);
+    }
   }
 
   if (['completed', 'cancelled'].includes(appointment.status)) {
@@ -452,15 +461,48 @@ export const rescheduleAppointment = async (
   return appointmentsRepo.findById(appointmentId);
 };
 
+async function assertPatientOrTokenCanActOnAppointment(
+  appointment: any,
+  user?: any,
+  actionToken?: string,
+): Promise<void> {
+  if (actionToken) {
+    const verifiedId = verifyAndExtractAppointmentToken(actionToken, appointment.id);
+    if (!verifiedId || verifiedId !== appointment.id) {
+      throw new appError('Invalid or expired appointment action token', 403);
+    }
+    return;
+  }
+
+  const role = user?.role?.toLowerCase();
+  if (role === 'admin' || role === 'owner') {
+    return;
+  }
+
+  if (role === 'patient') {
+    const patient = await patientRepo.findByUserId(user.id);
+    if (patient && patient.id === appointment.patient_id) {
+      return;
+    }
+  }
+
+  throw new appError('You are not authorized to modify this appointment', 403);
+}
+
 // ─── REQ 3: Set Attendance Status (email CTA – Confirm button) ────────────────
 export const setAttendanceStatus = async (
   appointmentId: number,
   attendanceStatus: 'confirmed_by_patient' | 'cancelled_by_patient',
+  user?: any,
+  actionToken?: string,
 ) => {
   const appointment = await appointmentsRepo.findById(appointmentId);
   if (!appointment) {
     throw new appError('Appointment not found', 404);
   }
+
+  await assertPatientOrTokenCanActOnAppointment(appointment, user, actionToken);
+
   if (['completed', 'cancelled'].includes(appointment.status)) {
     // Already in a terminal state – silently succeed so email link doesn't error
     return appointment;
@@ -472,11 +514,18 @@ export const setAttendanceStatus = async (
 };
 
 // ─── REQ 3: Cancel Appointment by Patient (email CTA – Cancel button) ─────────
-export const cancelByPatientEmail = async (appointmentId: number) => {
+export const cancelByPatientEmail = async (
+  appointmentId: number,
+  user?: any,
+  actionToken?: string,
+) => {
   const appointment = await appointmentsRepo.findById(appointmentId);
   if (!appointment) {
     throw new appError('Appointment not found', 404);
   }
+
+  await assertPatientOrTokenCanActOnAppointment(appointment, user, actionToken);
+
   if (['completed', 'cancelled'].includes(appointment.status)) {
     return appointment;
   }
@@ -492,6 +541,13 @@ export const completeAppointment = async (appointmentId: number, user: any) => {
   const appointment = await appointmentsRepo.findById(appointmentId);
   if (!appointment) {
     throw new appError('Appointment not found', 404);
+  }
+
+  if (user?.role === 'doctor') {
+    const doctor = await doctorsRepo.findByUserId(user.id);
+    if (!doctor || appointment.doctor_id !== doctor.id) {
+      throw new appError('You are not authorized to complete this appointment', 403);
+    }
   }
 
   // State machine guard: if already completed, return the current record
@@ -586,35 +642,57 @@ export const checkInAppointment = async (appointmentId: number, user: any) => {
   return updatedAppt;
 };
 
-export const verifyAndExtractAppointmentToken = (token?: string, passedId?: number | string): number | null => {
-  const secret = process.env.JWT_SECRET || 'medicare_appointment_secret_key';
+export const verifyAndExtractAppointmentToken = (token: string, passedId?: number | string): number | null => {
+  if (!token || typeof token !== 'string') {
+    return null;
+  }
 
-  let apptId = passedId ? Number(passedId) : null;
-  let hashToVerify = token;
+  const secret = getAppointmentActionSecret();
 
-  if (token && token.includes('.')) {
-    const [idStr, hash] = token.split('.');
-    const parsed = Number(idStr);
-    if (!isNaN(parsed) && parsed > 0) {
-      apptId = parsed;
-      hashToVerify = hash;
+  const parts = token.trim().split('.');
+  if (parts.length !== 3) {
+    return null;
+  }
+
+  const [idStr, expiresStr, hash] = parts;
+  if (!/^\d+$/.test(idStr) || !/^\d+$/.test(expiresStr) || !/^[a-f0-9]{64}$/i.test(hash)) {
+    return null;
+  }
+
+  const apptId = Number(idStr);
+  const expiresAt = Number(expiresStr);
+  if (!Number.isSafeInteger(apptId) || apptId <= 0 || !Number.isSafeInteger(expiresAt) || expiresAt <= 0) {
+    return null;
+  }
+
+  if (passedId !== undefined && passedId !== null && String(passedId).trim() !== '') {
+    const numericPassedId = Number(passedId);
+    if (!Number.isSafeInteger(numericPassedId) || numericPassedId !== apptId) {
+      return null;
     }
   }
 
-  if (!apptId || isNaN(apptId)) return null;
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (nowSeconds > expiresAt) {
+    return null;
+  }
 
-  if (hashToVerify) {
-    const expectedHash = require('crypto').createHmac('sha256', secret).update(String(apptId)).digest('hex');
-    if (hashToVerify !== expectedHash) {
-      return null;
-    }
+  const expectedHash = crypto
+    .createHmac('sha256', secret)
+    .update(`${apptId}.${expiresAt}`)
+    .digest('hex');
+
+  const actualBuf = Buffer.from(hash.toLowerCase(), 'utf8');
+  const expectedBuf = Buffer.from(expectedHash, 'utf8');
+  if (actualBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(actualBuf, expectedBuf)) {
+    return null;
   }
 
   return apptId;
 };
 
-export const confirmByToken = async (dto: { token?: string; id?: number | string }) => {
-  const apptId = verifyAndExtractAppointmentToken(dto.token, dto.id);
+export const confirmByToken = async (dto: { token: string; id?: number | string | null }) => {
+  const apptId = verifyAndExtractAppointmentToken(dto.token, dto.id ?? undefined);
   if (!apptId) {
     throw new appError('Invalid or expired confirmation token', 400);
   }
@@ -635,8 +713,8 @@ export const confirmByToken = async (dto: { token?: string; id?: number | string
   };
 };
 
-export const cancelByToken = async (dto: { token?: string; id?: number | string }) => {
-  const apptId = verifyAndExtractAppointmentToken(dto.token, dto.id);
+export const cancelByToken = async (dto: { token: string; id?: number | string | null }) => {
+  const apptId = verifyAndExtractAppointmentToken(dto.token, dto.id ?? undefined);
   if (!apptId) {
     throw new appError('Invalid or expired cancellation token', 400);
   }
@@ -657,7 +735,11 @@ export const cancelByToken = async (dto: { token?: string; id?: number | string 
   };
 };
 
-export const publicAppointmentAction = async (dto: { id?: number; action: string; token?: string }) => {
+export const publicAppointmentAction = async (dto: {
+  id?: number | string | null;
+  action: 'confirm' | 'cancel';
+  token: string;
+}) => {
   if (dto.action === 'cancel') {
     return cancelByToken(dto);
   }

@@ -28,6 +28,7 @@ interface UsersDbRow {
   is_active?: boolean;
   is_verified?: boolean;
   refresh_token?: string | null;
+  password_change_at?: Date | string | null;
   created_at?: Date;
   updated_at?: Date;
 }

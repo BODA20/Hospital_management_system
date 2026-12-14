@@ -17,7 +17,18 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => {
     const savedUser = localStorage.getItem('user');
-    return savedUser ? JSON.parse(savedUser) : null;
+    if (!savedUser) return null;
+    try {
+      const parsed = JSON.parse(savedUser);
+      if (parsed && typeof parsed === 'object' && 'id' in parsed && 'role' in parsed) {
+        return parsed as User;
+      }
+      localStorage.removeItem('user');
+      return null;
+    } catch {
+      localStorage.removeItem('user');
+      return null;
+    }
   });
   const [isLoading, setIsLoading] = useState<boolean>(true);
 

@@ -137,13 +137,13 @@ router.put(
       res.status(500).json({
         status: 'error',
         message: 'Internal server error while assigning department.',
-        error: err.message
       });
     }
   })
 );
 
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
 
 /**
  * POST /api/v1/admins/staff/create
@@ -191,12 +191,17 @@ router.post(
       const userShift: 'Morning' | 'Night' = rawShift.includes('night') ? 'Night' : 'Morning';
       const nurseShift: 'morning' | 'evening' | 'night' = rawShift.includes('night') ? 'night' : rawShift.includes('evening') ? 'evening' : 'morning';
 
-      const tempPassword = password || 'StaffTemp123!';
+      if (password !== undefined && String(password).length < 8) {
+        res.status(400).json({ status: 'fail', message: 'Password must be at least 8 characters long.' });
+        return;
+      }
+
+      const tempPassword = password || crypto.randomBytes(16).toString('hex');
       const passwordHash = await bcrypt.hash(tempPassword, 12);
 
       const adminId = adminUser?.id || 1;
       const actorName = adminUser?.full_name ?? adminUser?.email ?? 'Admin';
-      const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || null;
+      const clientIp = req.ip || req.socket?.remoteAddress || null;
 
     const result = await db.transaction(async (trx) => {
   const normalizedEmail = email.toLowerCase().trim();
@@ -327,8 +332,7 @@ router.post(
       const statusCode = err.statusCode || 500;
       res.status(statusCode).json({
         status: statusCode >= 500 ? 'error' : 'fail',
-        message: err.message || 'Internal server error while creating staff account.',
-        error: err.message,
+        message: statusCode >= 500 ? 'Internal server error while creating staff account.' : err.message,
       });
     }
   }),

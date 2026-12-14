@@ -50,8 +50,8 @@ export const authService = {
     return res.data;
   },
 
-  async requestChangeEmail(newEmail: string): Promise<ApiResponse> {
-    const res = await apiClient.patch('/auth/change-email', { newEmail });
+  async requestChangeEmail(newEmail: string, currentPassword: string): Promise<ApiResponse> {
+    const res = await apiClient.patch('/auth/change-email', { newEmail, currentPassword });
     return res.data;
   },
 

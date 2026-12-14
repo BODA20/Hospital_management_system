@@ -13,9 +13,9 @@ export const ConfirmAppointmentPage: React.FC = () => {
   const [appointment, setAppointment] = useState<any>(null);
 
   useEffect(() => {
-    if (!token && !id) {
+    if (!token) {
       setStatus('error');
-      setMessage('Invalid or missing confirmation link parameters.');
+      setMessage('Invalid or missing confirmation token.');
       return;
     }
 

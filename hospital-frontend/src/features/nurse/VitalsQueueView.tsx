@@ -9,12 +9,26 @@ import { Badge } from '../../components/ui/Badge';
 import { useToast } from '../../hooks/useToast';
 import { HeartPulse, Activity } from 'lucide-react';
 
+interface VitalsQueueItem {
+  id?: number | string;
+  visit_id?: number | null;
+  appointment_id?: number | null;
+  patient_id: number;
+  doctor_id: number;
+  patient_name?: string;
+  doctor_name?: string;
+  queue_number?: number | null;
+  status?: string;
+  chief_complaint?: string | null;
+  reason?: string | null;
+}
+
 export const VitalsQueueView: React.FC = () => {
-  const [queue, setQueue] = useState<any[]>([]);
+  const [queue, setQueue] = useState<VitalsQueueItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Vitals Entry Modal
-  const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const [selectedItem, setSelectedItem] = useState<VitalsQueueItem | null>(null);
   const [bp, setBp] = useState('120/80');
   const [pulse, setPulse] = useState('72');
   const [temperature, setTemperature] = useState('36.6');
@@ -41,7 +55,7 @@ export const VitalsQueueView: React.FC = () => {
     fetchQueue();
   }, []);
 
-  const handleOpenModal = (item: any) => {
+  const handleOpenModal = (item: VitalsQueueItem) => {
     setSelectedItem(item);
     setIsModalOpen(true);
   };
@@ -84,7 +98,7 @@ export const VitalsQueueView: React.FC = () => {
     }
   };
 
-  const columns: Column<any>[] = [
+  const columns: Column<VitalsQueueItem>[] = [
     { header: 'Appt / Visit #', accessorKey: 'appointment_id', className: 'w-24 font-mono text-xs' },
     {
       header: 'Patient Name',

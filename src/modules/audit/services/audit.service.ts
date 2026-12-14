@@ -12,11 +12,8 @@ export const logAuditEvent = async (
     user_id?: number | null;
   }
 ): Promise<void> => {
-  // Extract client IP -- respects proxies (X-Forwarded-For) when present
-  const ip =
-    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-    req.socket.remoteAddress ||
-    null;
+  // Extract client IP via Express (respects app.set('trust proxy', 1) safely)
+  const ip = req.ip || req.socket?.remoteAddress || null;
 
   // Cast req.user to any to bypass TypeScript dynamic property restrictions safely
   const currentUser = req.user as any;

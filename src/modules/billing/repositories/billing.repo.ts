@@ -2,7 +2,7 @@ import db from '../../../config/db';
 import type { Invoice, InvoiceItem, AddInvoiceItemInput } from '../billing.types';
 import type { Knex } from 'knex';
 
-const generateInvoiceNo = async (trx: Knex.Transaction): Promise<string> => {
+export const generateInvoiceNo = async (trx: Knex.Transaction): Promise<string> => {
   const currentYear = new Date().getFullYear();
   const prefix = `INV-${currentYear}-`;
 
@@ -128,66 +128,75 @@ export const processPayment = async (
   invoice_id: number,
   payment_method: 'cash' | 'card',
 ) => {
-  const [updatedInvoice] = await db<Invoice>('invoices')
-    .where({ id: invoice_id })
-    .update({
-      status: 'paid',
-      payment_method,
-      updated_at: db.fn.now(),
-    })
-    .returning('*');
+  const { updatedInvoice, appointmentId } = await db.transaction(async (trx) => {
+    const [inv] = await trx<Invoice>('invoices')
+      .where({ id: invoice_id, status: 'pending' })
+      .update({
+        status: 'paid',
+        payment_method,
+        updated_at: trx.fn.now(),
+      })
+      .returning('*');
 
-  if (updatedInvoice) {
-    let appointmentId = (updatedInvoice as any).appointment_id;
-    if (!appointmentId && updatedInvoice.visit_id) {
-      const visit = await db('visits').where({ id: updatedInvoice.visit_id }).first();
-      appointmentId = visit?.appointment_id;
+    if (!inv) {
+      return { updatedInvoice: null, appointmentId: null as number | null };
     }
-    if (!appointmentId) {
-      const pendingAppt = await db('appointments')
-        .where({ patient_id: updatedInvoice.patient_id })
+
+    let apptId = (inv as any).appointment_id as number | null | undefined;
+    if (!apptId && inv.visit_id) {
+      const visit = await trx('visits').where({ id: inv.visit_id }).first();
+      apptId = visit?.appointment_id;
+    }
+    if (!apptId) {
+      const pendingAppt = await trx('appointments')
+        .where({ patient_id: inv.patient_id })
         .whereIn('status', ['pending', 'pending_payment'])
         .orderBy('created_at', 'desc')
         .first();
-      appointmentId = pendingAppt?.id;
+      apptId = pendingAppt?.id;
     }
 
-    if (appointmentId) {
-      await db('appointments')
-        .where({ id: appointmentId })
-        .update({ status: 'confirmed', updated_at: db.fn.now() });
+    if (apptId) {
+      await trx('appointments')
+        .where({ id: apptId })
+        .update({ status: 'confirmed', updated_at: trx.fn.now() });
+    }
 
-      setImmediate(async () => {
-        try {
-          const appt = await db('appointments as a')
-            .join('patients as p', 'a.patient_id', 'p.id')
-            .join('users as pu', 'p.user_id', 'pu.id')
-            .leftJoin('doctors as d', 'a.doctor_id', 'd.id')
-            .leftJoin('users as du', 'd.user_id', 'du.id')
-            .where('a.id', appointmentId)
-            .select('a.*', 'pu.email as patient_email', 'pu.full_name as patient_name', 'du.full_name as doctor_name')
-            .first();
+    return { updatedInvoice: inv, appointmentId: apptId ?? null };
+  });
 
-          if (appt?.patient_email) {
-            const { Email } = await import('../../../common/utils/email');
-            const mailer = new Email(
-              { email: appt.patient_email, name: appt.patient_name },
-              process.env.FRONTEND_URL || 'http://localhost:3000',
-            );
-            await mailer.sendBookingConfirmation({
-              doctorName: appt.doctor_name || 'Doctor',
-              department: null,
-              appointmentDate: appt.appointment_date ? String(appt.appointment_date).split('T')[0] : null,
-              timeSlot: appt.time_slot || null,
-              reason: appt.reason || null,
-              bookingSource: appt.booking_source,
-            });
-          }
-        } catch (e: any) {
-          console.error('[processPayment] Email error:', e.message);
+  if (updatedInvoice && appointmentId) {
+    setImmediate(async () => {
+      try {
+        const appt = await db('appointments as a')
+          .join('patients as p', 'a.patient_id', 'p.id')
+          .join('users as pu', 'p.user_id', 'pu.id')
+          .leftJoin('doctors as d', 'a.doctor_id', 'd.id')
+          .leftJoin('users as du', 'd.user_id', 'du.id')
+          .where('a.id', appointmentId)
+          .select('a.*', 'pu.email as patient_email', 'pu.full_name as patient_name', 'du.full_name as doctor_name')
+          .first();
+
+        if (appt?.patient_email) {
+          const { Email } = await import('../../../common/utils/email');
+          const mailer = new Email(
+            { email: appt.patient_email, name: appt.patient_name },
+            process.env.FRONTEND_URL || 'http://localhost:3000',
+          );
+          await mailer.sendBookingConfirmation({
+            appointmentId: appt.id,
+            doctorName: appt.doctor_name || 'Doctor',
+            department: null,
+            appointmentDate: appt.appointment_date ? String(appt.appointment_date).split('T')[0] : null,
+            timeSlot: appt.time_slot || null,
+            reason: appt.reason || null,
+            bookingSource: appt.booking_source,
+          });
         }
-      });
-    }
+      } catch (e: any) {
+        console.error('[processPayment] Email error:', e.message);
+      }
+    });
   }
 
   return updatedInvoice;

@@ -6,14 +6,28 @@ import {
   createAppointmentSchema,
   updateStatusSchema,
   rescheduleAppointmentSchema,
+  appointmentTokenActionSchema,
+  publicAppointmentActionSchema,
 } from './appo.schema';
 
 export const appointmentsRouter = express.Router();
 
 // ─── Public Unprotected Email Action Routes ─────────────────────────────────
-appointmentsRouter.post('/public-action', controller.publicAppointmentAction);
-appointmentsRouter.post('/confirm', controller.confirmByToken);
-appointmentsRouter.post('/cancel', controller.cancelByToken);
+appointmentsRouter.post(
+  '/public-action',
+  validate(publicAppointmentActionSchema),
+  controller.publicAppointmentAction,
+);
+appointmentsRouter.post(
+  '/confirm',
+  validate(appointmentTokenActionSchema),
+  controller.confirmByToken,
+);
+appointmentsRouter.post(
+  '/cancel',
+  validate(appointmentTokenActionSchema),
+  controller.cancelByToken,
+);
 
 
 // All subsequent appointment routes require authentication
@@ -64,7 +78,7 @@ appointmentsRouter.post('/:id/cancel-by-patient',  controller.cancelByPatient);
 // ─── Shared Update & Reschedule Routes ─────────────────────────────────────────
 appointmentsRouter.patch(
   '/:id/complete',
-  restrictTo('patient', 'doctor', 'admin', 'owner', 'nurse'),
+  restrictTo('doctor', 'admin', 'owner', 'nurse'),
   controller.completeAppointment,
 );
 

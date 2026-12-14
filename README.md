@@ -30,7 +30,7 @@ A comprehensive, RESTful backend system for managing hospital operations — inc
 
 ## Features
 
-- **Role-Based Access Control (RBAC)** — Distinct roles for `admin`, `doctor`, `nurse`, and `patient` with route-level enforcement
+- **Role-Based Access Control (RBAC)** — Distinct roles for `owner`, `admin`, `doctor`, `nurse`, `receptionist`, and `patient` with route-level enforcement
 - **JWT Authentication with Token Rotation** — Short-lived access tokens (15m) and long-lived refresh tokens (7d)
 - **Redis-Backed Token Blacklisting** — Revoked tokens are instantly invalidated at the middleware layer without database lookups
 - **Redis Session & Token Storage** — Password reset and email verification tokens stored ephemerally with TTL; no sensitive data persists in the database
@@ -48,7 +48,7 @@ A comprehensive, RESTful backend system for managing hospital operations — inc
 - **JWT Authentication** — Stateless authentication using short-lived access tokens.
 - **Refresh Token Rotation** — Long-lived refresh tokens stored securely to issue new access tokens without requiring re-authentication.
 - **Redis Token Blacklisting** — Revoked or logged-out tokens are immediately added to a Redis blacklist to prevent unauthorized access.
-- **Role-Based Access Control (RBAC)** — Strict authorization checks at the route level to ensure users only access permitted resources based on their role (`admin`, `doctor`, `nurse`, `patient`).
+- **Role-Based Access Control (RBAC)** — Strict authorization checks at the route level to ensure users only access permitted resources based on their role (`owner`, `admin`, `doctor`, `nurse`, `receptionist`, `patient`).
 - **Password Hashing with bcrypt** — Passwords are securely hashed and salted before storage.
 - **Zod Validation** — Rigorous runtime type checking and input sanitization on all incoming request payloads.
 - **Environment Variable Isolation** — Sensitive secrets and configuration are kept out of the codebase using `.env` files.
@@ -64,7 +64,7 @@ A comprehensive, RESTful backend system for managing hospital operations — inc
 | **Framework** | Express.js v5 |
 | **Database** | PostgreSQL 16 |
 | **ORM / Query Builder** | Knex.js v3 |
-| **Cache / Session Store** | Redis 7 (via ioredis) |
+| **Cache / Session Store** | Redis 7 (via `redis` v4) |
 | **Authentication** | JSON Web Tokens (jsonwebtoken) |
 | **Password Hashing** | bcrypt |
 | **Validation** | Zod |
@@ -202,7 +202,7 @@ npm run seed
 npm run dev
 ```
 
-The server will start on `http://localhost:5000`.
+The server will start on `http://localhost:3000` (when `PORT=3000` in `.env`, or `5000` by default).
 
 ---
 
@@ -212,7 +212,7 @@ The entire stack (app + PostgreSQL + Redis) can be spun up with a single command
 
 ```mermaid
 graph TD
-    Client[Client / Developer] -->|Port 5000| Network[Docker Network]
+    Client[Client / Developer] -->|Port 3000| Network[Docker Network]
     
     subgraph Docker Infrastructure
         Network --> API[API Container: Node.js]
@@ -241,7 +241,7 @@ docker compose down -v
 
 | Service | Host Port | Container Port |
 |---|---|---|
-| API Server | `5000` | `5000` |
+| API Server | `3000` | `3000` |
 | PostgreSQL | `5433` | `5432` |
 | Redis | `6379` | `6379` |
 
@@ -271,8 +271,8 @@ npm start
 ### Health Check
 
 ```bash
-curl http://localhost:5000/health
-# → { "status": "ok", "database": "connected" }
+curl http://localhost:3000/health
+# → { "ok": true }
 ```
 
 ### Authenticating Requests
@@ -281,7 +281,7 @@ All protected endpoints require a valid Bearer token in the `Authorization` head
 
 ```bash
 curl -H "Authorization: Bearer <your_access_token>" \
-     http://localhost:5000/api/patients
+     http://localhost:3000/api/v1/patients
 ```
 
 ---
@@ -297,24 +297,30 @@ cp .env.example .env
 | Variable | Description | Example |
 |---|---|---|
 | `NODE_ENV` | Application environment | `development` / `production` |
-| `PORT` | HTTP server port | `5000` |
+| `PORT` | HTTP server port (`3000` in Docker / `.env.example`, defaults to `5000` if unset) | `3000` |
+| `APP_URL` | Backend base URL used in email links & Stripe callbacks | `http://localhost:3000` |
+| `FRONTEND_URL` | Frontend base URL for CORS & redirects | `http://localhost:5173` |
+| `ALLOWED_ORIGINS` | Comma-separated CORS allowlist | `http://localhost:3000,http://localhost:5173` |
 | `DB_HOST` | PostgreSQL host | `localhost` (local) / `db` (Docker) |
 | `DB_PORT` | PostgreSQL port | `5432` |
-| `DB_USER` | PostgreSQL username | `hospital_user` |
+| `DB_USER` | PostgreSQL username | `postgres` |
 | `DB_PASSWORD` | PostgreSQL password | `your_strong_password` |
 | `DB_NAME` | PostgreSQL database name | `hospital_db` |
-| `REDIS_HOST` | Redis host | `localhost` |
-| `REDIS_PORT` | Redis port | `6379` |
-| `JWT_SECRET` | Secret for signing access tokens | 256-bit random string |
-| `JWT_REFRESH_SECRET` | Secret for signing refresh tokens | 256-bit random string |
-| `JWT_EXPIRES_IN` | Access token lifetime | `15m` |
-| `JWT_REFRESH_EXPIRES_IN` | Refresh token lifetime | `7d` |
-| `SMTP_HOST` | SMTP server host | `smtp.example.com` |
-| `SMTP_PORT` | SMTP server port | `587` |
-| `SMTP_USER` | SMTP username / sender address | `noreply@example.com` |
-| `SMTP_PASS` | SMTP password | `your_smtp_password` |
+| `DATABASE_URL` | Full PostgreSQL connection URI | `postgres://postgres:...@localhost:5432/hospital_db` |
+| `REDIS_URL` | Redis connection URI | `redis://localhost:6379` |
+| `JWT_SECRET` | Secret for signing access & refresh JWTs (required) | 256-bit random string |
+| `APPOINTMENT_ACTION_SECRET` | HMAC secret for signed email appointment action tokens (falls back to `JWT_SECRET`) | 256-bit random string |
+| `BCRYPT_SALT_ROUNDS` | bcrypt cost factor | `12` |
+| `EMAIL_HOST` | SMTP server host | `smtp.example.com` |
+| `EMAIL_PORT` | SMTP server port | `587` |
+| `EMAIL_SECURE` | Use TLS (`true` for port 465, `false` for STARTTLS) | `false` |
+| `EMAIL_USER` | SMTP username | `noreply@example.com` |
+| `EMAIL_PASS` | SMTP password | `your_smtp_password` |
+| `EMAIL_FROM` | Default From header for emails | `"MediCare HMS <noreply@medicare-hms.local>"` |
 | `STRIPE_SECRET_KEY` | Stripe API secret key | `sk_test_...` |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret | `whsec_...` |
+| `STRIPE_SUCCESS_URL` | Redirect URL after Stripe Checkout success | `http://localhost:5173/billing/success` |
+| `STRIPE_CANCEL_URL` | Redirect URL after Stripe Checkout cancellation | `http://localhost:5173/billing/cancel` |
 
 > **Security:** Never commit your `.env` file. It is git-ignored by default.
 
@@ -323,46 +329,47 @@ cp .env.example .env
 ## Project Structure
 
 ```
-hospital-management-system/
-├── migrations/                    # Knex database migrations (version-controlled schema)
-│   ├── 20240101000000_initial_schema.ts
-│   ├── 20260604012541_remove_doctor_id_from_nurses.ts
-│   └── 20260604020713_refactor_tokens_to_redis.ts
-│
+Hospital_management -system/
+├── migrations/                    # Knex TypeScript database migrations
 ├── src/
+│   ├── common/
+│   │   ├── errors/                # AppError class
+│   │   ├── middleware/            # auth (protect, restrictTo, isAdminOrOwner), validate, errorHandler
+│   │   ├── services/              # redisCache.service.ts
+│   │   └── utils/                 # asyncHandler, email, logger, phone
 │   ├── config/
-│   │   └── redis.ts               # ioredis client initialization
-│   │
-│   ├── middlewares/
-│   │   └── auth.middleware.ts     # JWT protect middleware (Redis blacklist check)
-│   │
-│   ├── modules/                   # Feature modules (controller + service)
-│   │   ├── auth/
-│   │   │   ├── controllers/
-│   │   │   │   └── auth.controller.ts
-│   │   │   └── services/
-│   │   │       └── auth.service.ts
-│   │   ├── doctors/
-│   │   ├── nurses/
-│   │   ├── patients/
-│   │   └── users/
-│   │
-│   ├── services/
-│   │   └── redis.service.ts       # Redis abstraction (blacklist, token storage)
-│   │
-│   └── db.ts                      # Knex database connection instance
+│   │   ├── db.ts                  # Knex PostgreSQL connection & table types
+│   │   └── redis.ts               # node-redis v4 client & reconnect strategy
+│   ├── jobs/
+│   │   ├── appointmentWorker.ts   # Auto-expire missed appointments worker
+│   │   └── unverifiedCleanupWorker.ts
+│   └── modules/                   # 16 domain modules
+│       ├── appointments/          # /api/v1/appointments
+│       ├── audit/                 # /api/v1/audit
+│       ├── auth/                  # /api/v1/auth
+│       ├── billing/               # /api/v1/billing & /api/v1/billing/webhooks/stripe
+│       ├── dashboard/             # /api/v1/dashboard
+│       ├── department/            # /api/v1/departments
+│       ├── doctors/               # /api/v1/doctors
+│       ├── metrics/               # /api/v1/metrics
+│       ├── notifications/         # /api/v1/notifications (incl. SSE /stream)
+│       ├── nurses/                # /api/v1/nurses
+│       ├── patients/              # /api/v1/patients
+│       ├── reception/             # /api/v1/reception
+│       ├── staff_application/     # /api/v1/staff-applications
+│       ├── sttaf_request/         # /api/v1/staff-requests
+│       ├── users/                 # /api/v1/users, /api/v1/admins, /api/v1/shifts
+│       └── visits/                # /api/v1/visits
 │
-├── tests/                         # Integration & unit tests
-│   ├── env.ts
-│   └── setup.ts
-│
+├── tests/                         # Jest + Supertest unit & integration suites (35 suites)
 ├── dist/                          # Compiled production output (git-ignored)
-├── Dockerfile                     # Multi-stage Docker build
-├── docker-compose.yml             # Local/production container orchestration
-├── knexfile.ts                    # Knex configuration (dev + production)
-├── server.ts                      # Application entry point
-├── tsconfig.json                  # TypeScript compiler configuration
-├── .env.example                   # Environment variable template
+├── app.ts                         # Express app configuration & middleware
+├── server.ts                      # Application entry point, auto-migrations & workers
+├── knexfile.ts                    # Knex configuration (dev, test, production)
+├── Dockerfile                     # Multi-stage production Docker build
+├── docker-compose.yml             # Postgres, Redis, and production API orchestration
+├── .dockerignore
+├── .env.example
 └── package.json
 ```
 
@@ -387,43 +394,68 @@ erDiagram
     patients ||--o{ visits : undergoes
     appointments ||--o| visits : results_in
     
-    patients ||--o{ billing : receives
-    visits ||--o| billing : generates
+    patients ||--o{ invoices : receives
+    visits ||--o| invoices : generates
+    invoices ||--o{ invoice_items : contains
+    invoices ||--o{ payments : settled_by
 ```
 
 The schema is managed entirely through Knex migrations. Core tables:
 
 ```
 users
-  ├── id, name, email, password_hash
-  ├── role: admin | doctor | nurse | patient
-  └── is_active, created_at, updated_at
+  ├── id, full_name, email, phone, password_hash, password_change_at
+  ├── role: owner | admin | doctor | nurse | receptionist | patient
+  └── assigned_shift, is_active, is_verified, is_on_leave, created_at, updated_at
 
 patients          ──► users (CASCADE)
-  └── date_of_birth, blood_type, medical_history, phone, address
+  └── date_of_birth, gender, blood_type, medical_history, phone, address
+
+patient_vitals    ──► patients (CASCADE)
+  └── blood_pressure_sys, blood_pressure_dia, heart_rate, temperature, weight, respiratory_rate, notes
 
 doctors           ──► users (CASCADE), departments (SET NULL)
-  └── specialization, license_number, phone
+  └── specialization, license_number, consultation_fee, years_of_experience, bio
 
 nurses            ──► users (CASCADE), departments (SET NULL)
+  └── shift (morning|evening|night), license_number, years_of_experience, notes
 
 departments
-  └── name, description
+  └── name, name_en, name_ar, description
 
-appointments      ──► patients, doctors
-  └── scheduled_at, status: pending|confirmed|cancelled|completed, notes
+appointments      ──► patients, doctors, departments
+  └── appointment_date, time_slot, starts_at, ends_at, queue_number, queue_status,
+      booking_source (online|walk_in), payment_status,
+      status: pending|confirmed|checked_in|with_nurse|in_consultation|in_progress|completed|cancelled|no_show|missed
 
-visits            ──► appointments (SET NULL), patients, doctors
-  └── visited_at, diagnosis, treatment
+visits            ──► appointments (SET NULL), patients, doctors, departments
+  └── status: awaiting_vitals|ready_for_doctor|in_progress|completed|cancelled,
+      check_in_at, check_out_at, chief_complaint, diagnosis, treatment_plan, vitals (jsonb)
 
-billing           ──► patients, visits (SET NULL)
-  └── amount, status: pending|paid|refunded, stripe_payment_intent_id
+invoices          ──► patients, visits (SET NULL)
+  └── invoice_no, total_amount, discount, tax, final_amount,
+      status: pending|paid|cancelled, payment_method (cash|card)
+
+invoice_items     ──► invoices (CASCADE)
+  └── description, quantity, unit_price, line_total
+
+payments          ──► invoices (CASCADE)
+  └── amount, method, status, stripe_session_id
+
+staff_applications──► users
+  └── requested_role (doctor|nurse|receptionist), requested_shift, specialization_notes, status
 
 staff_requests    ──► users
-  └── request_type, description, status: pending|approved|rejected
+  └── request_type, description, requested_role, status: pending|approved|rejected, approved_by
+
+notifications     ──► users
+  └── type, title, message, entity_type, entity_id, is_read
+
+security_logs     ──► users
+  └── actor_name, action_type, description, ip_address, created_at
 ```
 
-> Ephemeral data (refresh tokens, password reset tokens, email verification tokens) is stored in **Redis** with TTL — not in the database.
+> Ephemeral data (refresh sessions, OTPs, password reset tokens with 15m TTL, email change tokens, and access-token blacklists) is stored in **Redis** with TTL — not in the database.
 
 ---
 
@@ -440,65 +472,51 @@ A complete Postman collection is available for testing the API endpoints, includ
 
 ## API Reference
 
-### Authentication
+All API modules are mounted under `/api/v1`.
+
+### Authentication (`/api/v1/auth`)
 
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| `POST` | `/api/auth/register` | ❌ | Register a new user |
-| `POST` | `/api/auth/login` | ❌ | Login and receive access + refresh tokens |
-| `POST` | `/api/auth/logout` | ✅ Bearer | Blacklist current token, invalidate session |
-| `POST` | `/api/auth/refresh` | ❌ | Exchange refresh token for new access token |
-| `POST` | `/api/auth/forgot-password` | ❌ | Send password reset email |
-| `POST` | `/api/auth/reset-password` | ❌ | Reset password using token from email |
+| `POST` | `/api/v1/auth/signup` | ❌ | Register a new user and send 6-digit OTP |
+| `POST` | `/api/v1/auth/verify-otp` | ❌ | Verify signup OTP |
+| `POST` | `/api/v1/auth/resend-otp` | ❌ | Resend OTP |
+| `POST` | `/api/v1/auth/login` | ❌ | Login and receive `{ accessToken, refreshToken }` |
+| `POST` | `/api/v1/auth/refresh` | ❌ | Exchange refresh token for rotated token pair |
+| `POST` | `/api/v1/auth/forgot-password` | ❌ | Send password reset email (15m TTL) |
+| `PATCH` | `/api/v1/auth/reset-password/:token` | ❌ | Reset password using token from email |
+| `GET` | `/api/v1/auth/verify-email/:token` | ❌ | Confirm pending email change |
+| `PATCH` | `/api/v1/auth/change-email` | ✅ Bearer | Request email change (requires current password) |
+| `PATCH` | `/api/v1/auth/change-password` | ✅ Bearer | Change password & revoke all active sessions |
+| `POST` | `/api/v1/auth/logout` | ✅ Bearer | Blacklist access token & revoke refresh session |
 
-### Users
+### Core Modules (`/api/v1/*`)
 
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `GET` | `/api/users/me` | ✅ Bearer | Get currently authenticated user's profile |
-| `PATCH` | `/api/users/me` | ✅ Bearer | Update profile details |
-
-### Patients
-
-| Method | Endpoint | Auth | Role |
-|---|---|---|---|
-| `GET` | `/api/patients` | ✅ | admin, doctor |
-| `GET` | `/api/patients/:id` | ✅ | admin, doctor, patient (own) |
-| `POST` | `/api/patients` | ✅ | admin |
-| `PATCH` | `/api/patients/:id` | ✅ | admin, patient (own) |
-
-### Doctors
-
-| Method | Endpoint | Auth | Role |
-|---|---|---|---|
-| `GET` | `/api/doctors` | ✅ | All authenticated |
-| `GET` | `/api/doctors/:id` | ✅ | All authenticated |
-| `POST` | `/api/doctors` | ✅ | admin |
-| `PATCH` | `/api/doctors/:id` | ✅ | admin, doctor (own) |
-
-### Appointments
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `GET` | `/api/appointments` | ✅ | List appointments (filtered by role) |
-| `POST` | `/api/appointments` | ✅ | Book a new appointment |
-| `PATCH` | `/api/appointments/:id` | ✅ | Update appointment status |
-| `DELETE` | `/api/appointments/:id` | ✅ | Cancel appointment |
-
-### Billing
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| `GET` | `/api/billing` | ✅ | List billing records |
-| `GET` | `/api/billing/:id` | ✅ | Get billing record |
-| `POST` | `/api/billing/:id/pay` | ✅ | Initiate Stripe payment |
+| Base Path | Module | Key Capabilities |
+|---|---|---|
+| `/api/v1/users` | Users | Profile (`GET/PATCH /me`), admin/owner user management, deactivation |
+| `/api/v1/admins` | Admins | Department assignments (`PUT /assign-department`), direct staff creation (`POST /staff/create`) |
+| `/api/v1/shifts` | Shifts | Staff shift updates (`PATCH /:userId`) |
+| `/api/v1/patients` | Patients | Patient CRUD, `/me`, `/me/appointments`, `/me/records`, `/me/vitals` |
+| `/api/v1/doctors` | Doctors | Public doctor directory (sanitized), `/me`, `/my-appointments`, `/notes` |
+| `/api/v1/nurses` | Nurses | Nurse directory, `/vitals-queue`, `/me/beds`, `/me/tasks` |
+| `/api/v1/departments` | Departments | Department CRUD and `GET /:departmentId/doctors` |
+| `/api/v1/appointments` | Appointments | Booking, scheduling, `/check-in`, `/complete`, signed `/confirm`, `/cancel`, `/public-action` |
+| `/api/v1/visits` | Visits | Nurse check-in, vitals recording, doctor consultation, visit completion |
+| `/api/v1/reception` | Reception | Walk-in registration & booking, today's queue board, booked slots, check-in, cash/online payment |
+| `/api/v1/billing` | Billing | Invoices, line items, cash/card payments, Stripe Checkout & raw-body `/webhooks/stripe`, daily revenue |
+| `/api/v1/staff-applications` | Staff Applications | Doctor/nurse/receptionist onboarding applications & admin approval |
+| `/api/v1/staff-requests` | Staff Requests | Leave / shift-change operational requests & approval workflow |
+| `/api/v1/dashboard` | Dashboard | KPI stats & admin summary (`period` or bounded `startDate`/`endDate`) |
+| `/api/v1/audit` | Audit | Admin security logs (`GET /security-logs`, max `limit=100`) |
+| `/api/v1/metrics` | Metrics | System/hospital metrics overview |
+| `/api/v1/notifications` | Notifications | Real-time SSE `/stream`, list, unread count, mark as read |
 
 ### System
 
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
-| `GET` | `/health` | ❌ | Database liveness probe |
-| `GET` | `/` | ❌ | API info and version |
+| `GET` | `/health` | ❌ | Liveness probe (`{ "ok": true }`) |
 
 ---
 

@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import { appError } from '../errors/AppError';
@@ -10,6 +9,7 @@ export type CachedAuthUser = {
   id: number;
   role: string;
   is_active: boolean;
+  password_change_at?: string | Date | null;
 };
 
 type JwtPayload = {
@@ -42,46 +42,16 @@ export function buildAuthUserKey(userId: number): string {
   return `auth_user:${userId}`;
 }
 
-function safeEqualHex(a: string, b: string): boolean {
-  const ba = Buffer.from(a);
-  const bb = Buffer.from(b);
-  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
-}
-
 export const protect: RequestHandler = async (req, _res, next) => {
   try {
     let token: string | undefined;
     const auth = req.headers.authorization;
     if (auth?.startsWith('Bearer ')) {
-      token = auth.split(' ')[1];
-    } else if (req.headers['x-access-token']) {
-      token = String(req.headers['x-access-token']);
-    } else if (req.query?.token) {
-      token = String(req.query.token);
-    } else if (req.body?.token) {
-      token = String(req.body.token);
+      token = auth.split(' ')[1]?.trim();
     }
 
     if (!token) {
       return next(new appError('You are not logged in', 401));
-    }
-
-    // ── Check if this is an appointment action token (e.g. "12.hash") ─────
-    // SECURITY NOTE: a valid action token authenticates as { id: 0, role: 'patient' }
-    // on EVERY route behind `protect`, never expires, and can't be revoked.
-    // It should be moved to its own middleware used only on the appointment
-    // action routes (and include an expiry).
-    if (token.includes('.') && token.split('.').length === 2 && !isNaN(Number(token.split('.')[0]))) {
-      const [apptIdStr, hash] = token.split('.');
-      const apptId = Number(apptIdStr);
-      const expectedHash = crypto
-        .createHmac('sha256', JWT_SECRET)
-        .update(String(apptId))
-        .digest('hex');
-      if (safeEqualHex(hash, expectedHash)) {
-        (req as any).user = { id: 0, role: 'patient', is_action_token: true };
-        return next();
-      }
     }
 
     // ── 1. Fast Redis blacklist check ──────────────────────────────────────
@@ -110,6 +80,7 @@ export const protect: RequestHandler = async (req, _res, next) => {
         id: dbUser.id,
         role: dbUser.role,
         is_active: dbUser.is_active,
+        password_change_at: dbUser.password_change_at ?? null,
       };
 
       await cache.set(buildAuthUserKey(decoded.id), cached, 60); // 60 seconds TTL
@@ -122,7 +93,13 @@ export const protect: RequestHandler = async (req, _res, next) => {
       return next(new appError('This account is deactivated', 403));
     }
 
-    // (password_change_at check disabled — column not yet in DB)
+    // Invalidate tokens issued before the user's most recent password change/reset
+    if (cached.password_change_at) {
+      const changedAtMs = new Date(cached.password_change_at).getTime();
+      if (!Number.isNaN(changedAtMs) && decoded.iat * 1000 < changedAtMs) {
+        return next(new appError('User recently changed password. Please log in again.', 401));
+      }
+    }
 
     (req as any).user = {
       id: cached.id,
@@ -134,6 +111,9 @@ export const protect: RequestHandler = async (req, _res, next) => {
     next(new appError('Invalid or expired token', 401));
   }
 };
+
+export const isAdminOrOwner = (role?: string | null): boolean =>
+  role === 'admin' || role === 'owner';
 
 export const restrictTo = (...roles: string[]): RequestHandler => {
   return (req, _res, next) => {
@@ -151,10 +131,21 @@ export const restrictTo = (...roles: string[]): RequestHandler => {
   };
 };
 
-export const assertCanManageUser = (actor: any, target: any) => {
+export const assertCanManageUser = (
+  actor: any,
+  target: any,
+  requestedRole?: string,
+) => {
+  if (requestedRole === 'owner') {
+    throw new appError('You do not have permission to assign the owner role', 403);
+  }
+
   if (actor.role === 'admin') {
     if (target.role === 'owner' || target.role === 'admin') {
       throw new appError('You do not have permission to modify this privileged user', 403);
+    }
+    if (requestedRole === 'admin') {
+      throw new appError('You do not have permission to assign the admin role', 403);
     }
   }
   

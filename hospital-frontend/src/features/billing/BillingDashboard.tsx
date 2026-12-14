@@ -67,7 +67,7 @@ export const BillingDashboard: React.FC = () => {
       );
       setTotalUnpaid(
         invoices
-          .filter((inv) => inv.status === 'unpaid')
+          .filter((inv) => inv.status === 'pending')
           .reduce((sum, inv) => sum + Number(inv.final_amount || inv.total_amount || 0), 0),
       );
 
@@ -125,6 +125,19 @@ export const BillingDashboard: React.FC = () => {
       const res = await billingService.createCheckoutSession(invoiceId);
       const url = res.data?.checkout_url || (res.data as any)?.url;
       if (url) {
+        let isTrusted = false;
+        try {
+          const parsed = new URL(url);
+          isTrusted =
+            parsed.protocol === 'https:' &&
+            (parsed.hostname === 'checkout.stripe.com' || parsed.hostname.endsWith('.stripe.com'));
+        } catch {
+          isTrusted = false;
+        }
+        if (!isTrusted) {
+          toast.error('Security Error', 'Untrusted checkout redirect URL blocked.');
+          return;
+        }
         window.location.href = url;
       } else {
         toast.error('Stripe Error', 'No checkout URL returned from server.');
@@ -154,7 +167,7 @@ export const BillingDashboard: React.FC = () => {
     {
       header: 'Actions',
       cell: (inv) =>
-        inv.status === 'unpaid' ? (
+        inv.status === 'pending' ? (
           <div className="flex items-center gap-2">
             <Button variant="teal" size="sm" onClick={() => openPayModal(inv)}>
               Pay Cash/Card
@@ -163,6 +176,8 @@ export const BillingDashboard: React.FC = () => {
               Pay Online
             </Button>
           </div>
+        ) : inv.status === 'cancelled' ? (
+          <span className="text-xs text-slate-400 font-semibold">Cancelled</span>
         ) : (
           <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" /> Paid

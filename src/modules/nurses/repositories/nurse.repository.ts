@@ -3,7 +3,7 @@ import db from '../../../config/db';
 const nurseWithDetails = () =>
   db('nurses as n')
     .join('users as u', 'n.user_id', 'u.id')
-    .join('departments as dept', 'n.department_id', 'dept.id')
+    .leftJoin('departments as dept', 'n.department_id', 'dept.id')
     .select(
       'n.id',
       'n.user_id',

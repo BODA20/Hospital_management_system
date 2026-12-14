@@ -68,6 +68,7 @@ export const updatePatient = asyncHandler(
     const updated = await patientService.updatePatient(
       Number(req.params.id),
       req.body,
+      req.user,
     );
     res.json({ status: 'success', data: updated });
   },

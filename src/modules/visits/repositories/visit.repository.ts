@@ -4,8 +4,8 @@ import type { Knex } from 'knex';
 
 // ─── Shared enriched select ────────────────────────────────────────────────────
 // Joins patients → users (patient name), doctors → users (doctor name), departments.
-const visitWithDetails = () =>
-  db('visits as v')
+const visitWithDetails = (trx?: Knex.Transaction) =>
+  (trx ? trx('visits as v') : db('visits as v'))
     .join('patients as p', 'v.patient_id', 'p.id')
     .join('users as pu', 'p.user_id', 'pu.id')
     .join('doctors as d', 'v.doctor_id', 'd.id')
@@ -56,7 +56,7 @@ export const createVisit = async (data: CreateVisitInput) => {
   return visit;
 };
 
-import { resolveVitalsForRecord } from '../../appointments/repositories/appo.repo';
+import { resolveVitalsForRecord, resolveVitalsBatch } from '../../appointments/repositories/appo.repo';
 
 // ─── Get Patient History ───────────────────────────────────────────────────────
 // All visits for a patient, joined with doctor name — ordered latest first.
@@ -65,18 +65,27 @@ export const getPatientHistory = async (patientId: number) => {
     .where('v.patient_id', patientId)
     .orderBy('v.check_in_at', 'desc');
 
-  return Promise.all(
-    visits.map(async (v) => ({
-      ...v,
-      vitals: await resolveVitalsForRecord(v.patient_id, v.vitals),
-    }))
-  );
+  const vitalsList = await resolveVitalsBatch(visits, (v) => v.vitals);
+  return visits.map((v, i) => ({
+    ...v,
+    vitals: vitalsList[i],
+  }));
 };
 
 // ─── Get Visit Details (single) ────────────────────────────────────────────────
 // Full detail with patient + doctor joined.
-export const getVisitDetails = async (id: number) => {
-  const visit = await visitWithDetails().where('v.id', id).first();
+export const getVisitDetails = async (id: number, trx?: Knex.Transaction) => {
+  const visit = await visitWithDetails(trx).where('v.id', id).first();
+  if (!visit) return null;
+  return {
+    ...visit,
+    vitals: await resolveVitalsForRecord(visit.patient_id, visit.vitals),
+  };
+};
+
+// ─── Get Visit by Appointment ID ──────────────────────────────────────────────
+export const getByAppointmentId = async (appointmentId: number) => {
+  const visit = await visitWithDetails().where('v.appointment_id', appointmentId).first();
   if (!visit) return null;
   return {
     ...visit,
@@ -87,12 +96,11 @@ export const getVisitDetails = async (id: number) => {
 // ─── Get All Visits ────────────────────────────────────────────────────────────
 export const getAllVisits = async () => {
   const visits = await visitWithDetails().orderBy('v.check_in_at', 'desc');
-  return Promise.all(
-    visits.map(async (v) => ({
-      ...v,
-      vitals: await resolveVitalsForRecord(v.patient_id, v.vitals),
-    }))
-  );
+  const vitalsList = await resolveVitalsBatch(visits, (v) => v.vitals);
+  return visits.map((v, i) => ({
+    ...v,
+    vitals: vitalsList[i],
+  }));
 };
 
 // ─── Get Visits by Doctor ──────────────────────────────────────────────────────
@@ -101,12 +109,11 @@ export const getVisitsByDoctor = async (doctorId: number) => {
     .where('v.doctor_id', doctorId)
     .orderBy('v.check_in_at', 'desc');
 
-  return Promise.all(
-    visits.map(async (v) => ({
-      ...v,
-      vitals: await resolveVitalsForRecord(v.patient_id, v.vitals),
-    }))
-  );
+  const vitalsList = await resolveVitalsBatch(visits, (v) => v.vitals);
+  return visits.map((v, i) => ({
+    ...v,
+    vitals: vitalsList[i],
+  }));
 };
 
 // ─── Update Visit ──────────────────────────────────────────────────────────────
@@ -206,10 +213,9 @@ export const getPendingVisitsForDoctor = async (doctorId: number) => {
     .andWhere('v.doctor_id', doctorId)
     .orderBy('v.check_in_at', 'asc');
 
-  return Promise.all(
-    visits.map(async (v) => ({
-      ...v,
-      vitals: await resolveVitalsForRecord(v.patient_id, v.vitals),
-    }))
-  );
+  const vitalsList = await resolveVitalsBatch(visits, (v) => v.vitals);
+  return visits.map((v, i) => ({
+    ...v,
+    vitals: vitalsList[i],
+  }));
 };

@@ -66,6 +66,7 @@ export const updateVisit = asyncHandler(async (req: Request, res: Response) => {
   const updated = await visitService.updateVisit(
     Number(req.params.id),
     req.body,
+    req.user,
   );
   res.json({ status: 'success', data: updated });
 });
@@ -95,11 +96,7 @@ export const deleteVisit = asyncHandler(async (req: Request, res: Response) => {
 export const getByAppointmentId = asyncHandler(async (req: Request, res: Response) => {
   const appointmentId = Number(req.params.appointmentId);
 
-  // Use already-imported visitService to get all visits, then find by appointment
-  const visits = await visitService.getAllVisits();
-  const visit = (Array.isArray(visits) ? visits : []).find(
-    (v: any) => Number(v.appointment_id) === appointmentId
-  );
+  const visit = await visitService.getByAppointmentId(appointmentId);
 
   if (!visit) {
     res.json({ status: 'success', data: null });

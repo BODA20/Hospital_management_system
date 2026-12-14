@@ -338,7 +338,7 @@ const router = createBrowserRouter([
   {
     path: '/billing',
     element: (
-      <ProtectedRoute allowedRoles={['admin', 'owner', 'receptionist', 'patient', 'doctor']}>
+      <ProtectedRoute allowedRoles={['admin', 'owner', 'receptionist', 'patient']}>
         <RoleShell><BillingDashboard /></RoleShell>
       </ProtectedRoute>
     ),
@@ -351,8 +351,8 @@ const router = createBrowserRouter([
   { path: '/patient', element: <Navigate to="/patient/dashboard" replace /> },
   { path: '/reception', element: <Navigate to="/reception/dashboard" replace /> },
 
-  // Default Fallback
-  { path: '*', element: <Navigate to="/login" replace /> },
+  // Default Fallback — send unknown routes to public landing page
+  { path: '*', element: <Navigate to="/" replace /> },
 ]);
 
 export const AppRouter: React.FC = () => {

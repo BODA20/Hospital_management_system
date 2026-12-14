@@ -3,7 +3,6 @@ import { API_BASE_URL } from '../utils/constants';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -36,11 +35,7 @@ const processQueue = (error: any, token: string | null = null) => {
 // ── Request interceptor: attach JWT Bearer token ──────────────────────────────
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token =
-      localStorage.getItem('accessToken') ||
-      localStorage.getItem('token') ||
-      sessionStorage.getItem('accessToken') ||
-      sessionStorage.getItem('token');
+    const token = localStorage.getItem('accessToken');
 
     if (token) {
       config.headers = config.headers || {};
@@ -50,6 +45,20 @@ apiClient.interceptors.request.use(
   },
   (error) => Promise.reject(error),
 );
+
+const isPublicPath = (pathname: string): boolean => {
+  const exactPublic = ['/', '/about', '/login', '/signup', '/verify-otp', '/forgot-password'];
+  if (exactPublic.includes(pathname)) return true;
+  const prefixPublic = [
+    '/reset-password/',
+    '/verify-email/',
+    '/appointments/',
+    '/appointment-action',
+    '/billing/success',
+    '/billing/cancel',
+  ];
+  return prefixPublic.some((prefix) => pathname.startsWith(prefix));
+};
 
 // ── Response interceptor: handle 401 token expiry via refresh ─────────────────
 apiClient.interceptors.response.use(
@@ -118,7 +127,7 @@ apiClient.interceptors.response.use(
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
           localStorage.removeItem('user');
-          if (window.location.pathname !== '/login') {
+          if (!isPublicPath(window.location.pathname)) {
             window.location.href = '/login';
           }
           return Promise.reject(refreshErr);
@@ -129,7 +138,7 @@ apiClient.interceptors.response.use(
         console.warn('[apiClient] 401 received and no refresh token available in storage.');
         localStorage.removeItem('accessToken');
         localStorage.removeItem('user');
-        if (window.location.pathname !== '/login') {
+        if (!isPublicPath(window.location.pathname)) {
           window.location.href = '/login';
         }
         return Promise.reject(error);

@@ -156,7 +156,7 @@ export const getPatientAppointments = async (patientId: number) => {
   return db('appointments as a')
     .join('doctors as d', 'a.doctor_id', 'd.id')
     .join('users as du', 'd.user_id', 'du.id')
-    .join('departments as dept', 'd.department_id', 'dept.id')
+    .leftJoin('departments as dept', 'd.department_id', 'dept.id')
     .where('a.patient_id', patientId)
     .orderBy('a.starts_at', 'desc')
     .select(

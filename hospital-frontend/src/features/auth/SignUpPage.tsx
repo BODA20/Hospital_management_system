@@ -41,7 +41,6 @@ export const SignUpPage: React.FC = () => {
       password,
       phone,
     };
-    console.log("SENDING PAYLOAD TO BACKEND:", payload);
 
     try {
       const res = await authService.signup(payload);
@@ -52,9 +51,6 @@ export const SignUpPage: React.FC = () => {
         navigate('/verify-otp', { state: { email } });
       }
     } catch (err: any) {
-      console.error("FULL ERROR OBJECT:", err);
-      console.error("BACKEND RESPONSE DATA:", err.response?.data);
-      console.log(JSON.stringify(err.response?.data, null, 2));
       const serverErrors = err.response?.data?.errors;
       let msg = err.response?.data?.message || 'Failed to register account.';
       if (Array.isArray(serverErrors) && serverErrors.length > 0) {

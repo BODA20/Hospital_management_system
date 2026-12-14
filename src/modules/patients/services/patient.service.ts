@@ -95,8 +95,18 @@ export const getMyProfile = async (userId: number) => {
 };
 
 // ─── Update Patient ────────────────────────────────────────────────────────────
-export const updatePatient = async (id: number, body: UpdatePatientInput) => {
+export const updatePatient = async (
+  id: number,
+  body: UpdatePatientInput,
+  requester?: { id: number; role: string },
+) => {
   const existing = await getPatientById(id);
+
+  const isAdminOrOwner =
+    requester && (requester.role === 'admin' || requester.role === 'owner');
+  if (requester && !isAdminOrOwner && existing.user_id !== requester.id) {
+    throw new appError('You do not have permission to update this patient profile', 403);
+  }
 
   await patientRepo.updatePatient(id, body);
 

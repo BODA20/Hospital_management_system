@@ -18,7 +18,8 @@ export interface Visit {
   patient_id: number;
   doctor_id: number;
   appointment_id?: number | null;
-  reason_for_visit: string;
+  chief_complaint?: string | null;
+  reason_for_visit?: string;
   diagnosis: string;
   treatment_plan?: string | null;
   notes?: string | null;

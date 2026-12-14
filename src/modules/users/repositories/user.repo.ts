@@ -38,6 +38,7 @@ export interface AuthUserRow {
   id: number;
   role: string;
   is_active: boolean;
+  password_change_at?: Date | string | null;
 }
 
 // ─── Shared SELECT list ────────────────────────────────────────────────────────
@@ -104,9 +105,7 @@ export const findUserByIdWithDepartment = async (id: number): Promise<any | unde
       LIMIT 1`,
     [id],
   );
-  const row = result.rows[0];
-  console.log('[DEBUG REPO USERS findUserByIdWithDepartment]:', row);
-  return row;
+  return result.rows[0];
 };
 
 export const getAllUsersWithDepartments = async (): Promise<any[]> => {
@@ -129,16 +128,13 @@ export const getAllUsersWithDepartments = async (): Promise<any[]> => {
   LEFT JOIN departments d   ON d.id = doc.department_id OR d.id = nur.department_id
    ORDER BY u.created_at DESC`,
   );
-  const rows = result.rows;
-  console.log(`[DEBUG REPO USERS getAllUsersWithDepartments]: Fetched ${rows.length} rows`);
-  if (rows.length > 0) console.log('[DEBUG REPO USERS SAMPLE]:', rows[0]);
-  return rows;
+  return result.rows;
 };
 
 // Used exclusively by the protect middleware — minimal auth fields only.
 export const findUserForAuth = async (id: number): Promise<AuthUserRow | undefined> => {
   const result = await db.raw<{ rows: AuthUserRow[] }>(
-    `SELECT id, role, is_active FROM users WHERE id = ?`,
+    `SELECT id, role, is_active, password_change_at FROM users WHERE id = ?`,
     [id],
   );
   return result.rows[0];

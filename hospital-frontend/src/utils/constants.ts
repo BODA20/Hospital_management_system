@@ -16,10 +16,20 @@ export type UserRoleType = (typeof USER_ROLES)[keyof typeof USER_ROLES];
 export const APPOINTMENT_STATUSES = {
   PENDING: 'pending',
   CONFIRMED: 'confirmed',
-  SCHEDULED: 'scheduled',
+  CHECKED_IN: 'checked_in',
+  WITH_NURSE: 'with_nurse',
+  IN_CONSULTATION: 'in_consultation',
+  IN_PROGRESS: 'in_progress',
   COMPLETED: 'completed',
   CANCELLED: 'cancelled',
   NO_SHOW: 'no_show',
+  MISSED: 'missed',
+} as const;
+
+export const INVOICE_STATUSES = {
+  PENDING: 'pending',
+  PAID: 'paid',
+  CANCELLED: 'cancelled',
 } as const;
 
 export const VISIT_STATUSES = {

@@ -1,6 +1,8 @@
 import db from '../../config/db';
 import { appError } from '../../common/errors/AppError';
 import { checkAvailability } from '../appointments/repositories/appo.repo';
+import { generateInvoiceNo } from '../billing/repositories/billing.repo';
+import { normalizePhone } from '../../common/utils/phone';
 import crypto from 'crypto';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -76,16 +78,18 @@ export const registerPatient = async (data: QuickPatientInput) => {
     throw new appError('full_name and phone are required', 400);
   }
 
+  const normalizedPhone = normalizePhone(phone);
+
   // Check if a user with this phone already exists
   const existingResult = await db.raw(
     `SELECT u.id, u.full_name, u.phone, u.role, u.is_verified FROM users u WHERE u.phone = ? LIMIT 1`,
-    [phone],
+    [normalizedPhone],
   );
   const existingUser = existingResult.rows?.[0] ?? null;
 
   if (existingUser) {
     if (existingUser.role !== 'patient') {
-      throw new appError(`User with phone ${phone} is registered as staff (${existingUser.role}) and cannot be registered as a walk-in patient.`, 400);
+      throw new appError(`User with phone ${normalizedPhone} is registered as staff (${existingUser.role}) and cannot be registered as a walk-in patient.`, 400);
     }
     // Update full_name if provided and different from stored placeholder
     if (full_name && full_name.trim() !== '' && existingUser.full_name !== full_name.trim()) {
@@ -114,7 +118,7 @@ export const registerPatient = async (data: QuickPatientInput) => {
       `INSERT INTO users (full_name, email, phone, password_hash, role, is_verified, is_active)
        VALUES (?, ?, ?, ?, 'patient', true, true)
        RETURNING id, full_name, email, phone, role, is_verified`,
-      [full_name, placeholderEmail, phone, invalidHash],
+      [full_name, placeholderEmail, normalizedPhone, invalidHash],
     );
     const user = userResult.rows[0];
 
@@ -122,7 +126,7 @@ export const registerPatient = async (data: QuickPatientInput) => {
       `INSERT INTO patients (user_id, phone)
        VALUES (?, ?)
        RETURNING *`,
-      [user.id, phone],
+      [user.id, normalizedPhone],
     );
     const patient = patientResult.rows[0];
 
@@ -246,10 +250,7 @@ export const bookWalkIn = async (data: WalkInBookingInput) => {
     } catch (dbErr: any) {
       // Surface the exact Postgres error so it appears in the server log
       console.error('[bookWalkIn] DB INSERT ERROR:', dbErr?.message, dbErr?.detail, dbErr?.hint);
-      throw new appError(
-        `Failed to create appointment: ${dbErr?.detail ?? dbErr?.message ?? 'unknown DB error'}`,
-        500,
-      );
+      throw new appError('Failed to create appointment', 500);
     }
 
     return {
@@ -396,13 +397,68 @@ export const markAppointmentPaid = async (
   appointmentId: number,
   paymentStatus: 'paid_cash' | 'paid_online',
 ) => {
-  const [updated] = await db('appointments')
-    .where({ id: appointmentId })
-    .update({ payment_status: paymentStatus })
-    .returning(['id', 'payment_status', 'status']);
+  return await db.transaction(async (trx) => {
+    const [updated] = await trx('appointments')
+      .where({ id: appointmentId })
+      .update({ payment_status: paymentStatus, updated_at: trx.fn.now() })
+      .returning(['id', 'patient_id', 'doctor_id', 'payment_status', 'status']);
 
-  if (!updated) throw new appError(`Appointment #${appointmentId} not found`, 404);
-  return updated;
+    if (!updated) throw new appError(`Appointment #${appointmentId} not found`, 404);
+
+    const paymentMethod: 'cash' | 'card' = paymentStatus === 'paid_cash' ? 'cash' : 'card';
+    const visit = await trx('visits').where({ appointment_id: appointmentId }).first();
+
+    let existingInvoice = visit
+      ? await trx('invoices').where({ visit_id: visit.id }).first()
+      : null;
+
+    if (!existingInvoice) {
+      existingInvoice = await trx('invoices')
+        .where({ patient_id: updated.patient_id, status: 'pending' })
+        .orderBy('created_at', 'desc')
+        .first();
+    }
+
+    if (existingInvoice) {
+      if (existingInvoice.status !== 'paid') {
+        await trx('invoices')
+          .where({ id: existingInvoice.id })
+          .update({ status: 'paid', payment_method: paymentMethod, updated_at: trx.fn.now() });
+      }
+    } else {
+      const doctor = await trx('doctors').where({ id: updated.doctor_id }).first();
+      const fee = doctor?.consultation_fee ? Number(doctor.consultation_fee) : 150;
+      const invoiceNo = await generateInvoiceNo(trx);
+
+      const [created] = await trx('invoices')
+        .insert({
+          invoice_no: invoiceNo,
+          patient_id: updated.patient_id,
+          visit_id: visit?.id ?? null,
+          total_amount: fee,
+          discount: 0,
+          tax: 0,
+          final_amount: fee,
+          status: 'paid',
+          payment_method: paymentMethod,
+        })
+        .returning('*');
+
+      await trx('invoice_items').insert({
+        invoice_id: created.id,
+        description: `Consultation Fee (${doctor?.specialization || 'Medical Specialist'})`,
+        quantity: 1,
+        unit_price: fee,
+        line_total: fee,
+      });
+    }
+
+    return {
+      id: updated.id,
+      payment_status: updated.payment_status,
+      status: updated.status,
+    };
+  });
 };
 
 // ─── Check-In: Mark Patient Arrived ────────────────────────────────────────────

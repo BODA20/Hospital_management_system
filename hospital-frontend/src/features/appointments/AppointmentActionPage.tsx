@@ -11,10 +11,11 @@ export const AppointmentActionPage: React.FC = () => {
   const id = searchParams.get('id') || '';
 
   useEffect(() => {
+    const query = new URLSearchParams({ token, id }).toString();
     if (action === 'cancel') {
-      navigate(`/appointments/cancel?token=${token}&id=${id}`, { replace: true });
+      navigate(`/appointments/cancel?${query}`, { replace: true });
     } else {
-      navigate(`/appointments/confirm?token=${token}&id=${id}`, { replace: true });
+      navigate(`/appointments/confirm?${query}`, { replace: true });
     }
   }, [action, token, id, navigate]);
 

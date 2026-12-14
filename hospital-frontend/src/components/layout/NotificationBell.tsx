@@ -41,9 +41,9 @@ export const NotificationBell: React.FC = () => {
   const buttonRef  = useRef<HTMLButtonElement>(null);
   const pollRef    = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // ── Poll unread count every 30 s (quiet background fetch) ─────────────────
+  // ── Poll unread count every 30 s when tab is visible ──────────────────────
   const fetchUnreadCount = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || document.hidden) return;
     try {
       const res = await notificationService.getUnreadCount();
       setUnreadCount(res.data?.count ?? 0);
@@ -55,7 +55,18 @@ export const NotificationBell: React.FC = () => {
   useEffect(() => {
     fetchUnreadCount();
     pollRef.current = setInterval(fetchUnreadCount, 30_000);
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchUnreadCount();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [fetchUnreadCount]);
 
   // ── Load full notification list when panel opens ──────────────────────────

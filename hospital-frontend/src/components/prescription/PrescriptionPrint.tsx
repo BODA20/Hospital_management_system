@@ -41,12 +41,10 @@ export const PrescriptionPrint: React.FC<Props> = ({ data, onClose }) => {
 
   const handlePrint = () => window.print();
 
-  /** WhatsApp share link with full details & official online PDF download link */
+  /** WhatsApp share link with full details */
   const handleWhatsApp = () => {
     if (!data.patientPhone) return;
     const phone = data.patientPhone.replace(/\D/g, '');
-    const baseUrl = window.location.origin;
-    const pdfUrl = `${baseUrl}/api/v1/prescriptions/${data.appointmentId}/pdf`;
 
     const rawMessage =
       `🏥 *CareOS — PulseCare Medical Center*\n` +
@@ -57,11 +55,10 @@ export const PrescriptionPrint: React.FC<Props> = ({ data, onClose }) => {
       `*Diagnosis:* ${data.diagnosis}\n\n` +
       (data.treatmentPlan ? `*Rx / Treatment:* \n${data.treatmentPlan}\n\n` : '') +
       (data.notes ? `*Notes:* ${data.notes}\n\n` : '') +
-      `📄 *Download Official Rx PDF:*\n${pdfUrl}\n\n` +
       `_This is an official computer-generated medical prescription._`;
 
     const msg = encodeURIComponent(rawMessage);
-    window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+    window.open(`https://wa.me/${phone}?text=${msg}`, '_blank', 'noopener,noreferrer');
   };
 
   return (

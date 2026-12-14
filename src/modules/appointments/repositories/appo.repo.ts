@@ -9,13 +9,14 @@ export const checkAvailability = async (
   appointmentDate?: string | null,
   timeSlot?: string | null,
   excludeAppointmentId?: number,
+  trx?: import('knex').Knex.Transaction,
 ): Promise<boolean> => {
   const startTime = new Date(startsAt);
   const endTime = new Date(
     startTime.getTime() + DEFAULT_DURATION_MINUTES * 60_000,
   );
 
-  const query = db('appointments')
+  const query = (trx ? trx('appointments') : db('appointments'))
     .where('doctor_id', doctorId)
     .whereNotIn('status', ['cancelled', 'no_show'])
     .andWhere(function () {
@@ -54,8 +55,9 @@ export const createAppointment = async (data: {
   booking_source?: string;
   reason?: string | null;
   notes?: string | null;
-}) => {
-  const [appointment] = await db('appointments')
+}, trx?: import('knex').Knex.Transaction) => {
+  const query = trx ? trx('appointments') : db('appointments');
+  const [appointment] = await query
     .insert(data)
     .returning('*');
 
@@ -74,21 +76,75 @@ export interface FormattedVitals {
   pulse?: number | null;
 }
 
+function formatPatientVitalsRow(pv: any): FormattedVitals {
+  const bpStr =
+    pv.blood_pressure_sys && pv.blood_pressure_dia
+      ? `${pv.blood_pressure_sys}/${pv.blood_pressure_dia}`
+      : pv.blood_pressure || null;
+  return {
+    blood_pressure: bpStr,
+    bp: bpStr,
+    heart_rate: pv.heart_rate != null ? Number(pv.heart_rate) : null,
+    pulse: pv.heart_rate != null ? Number(pv.heart_rate) : null,
+    temperature: pv.temperature != null ? Number(pv.temperature) : null,
+    weight: pv.weight != null ? Number(pv.weight) : null,
+    respiratory_rate:
+      pv.respiratory_rate != null ? Number(pv.respiratory_rate) : null,
+    logged_at: pv.created_at || pv.updated_at || null,
+    notes: pv.notes || null,
+  };
+}
+
+function parseRawVitals(visitVitalsRaw?: any): any {
+  if (!visitVitalsRaw) return null;
+  try {
+    return typeof visitVitalsRaw === 'string'
+      ? JSON.parse(visitVitalsRaw)
+      : visitVitalsRaw;
+  } catch {
+    return null;
+  }
+}
+
+export const resolveVitalsBatch = async <
+  T extends { patient_id: number },
+>(
+  records: T[],
+  getRawVitals: (record: T) => any,
+): Promise<(FormattedVitals | null)[]> => {
+  const parsedList = records.map((r) => parseRawVitals(getRawVitals(r)));
+  const missingPatientIds = Array.from(
+    new Set(
+      records
+        .filter((r, i) => !parsedList[i] && r.patient_id)
+        .map((r) => r.patient_id),
+    ),
+  );
+
+  const latestByPatient = new Map<number, FormattedVitals>();
+  if (missingPatientIds.length > 0) {
+    const pvRows = await db('patient_vitals')
+      .whereIn('patient_id', missingPatientIds)
+      .orderBy('created_at', 'desc');
+    for (const pv of pvRows) {
+      if (!latestByPatient.has(pv.patient_id)) {
+        latestByPatient.set(pv.patient_id, formatPatientVitalsRow(pv));
+      }
+    }
+  }
+
+  return records.map((r, i) => {
+    const parsed = parsedList[i];
+    if (parsed) return parsed;
+    return r.patient_id ? (latestByPatient.get(r.patient_id) ?? null) : null;
+  });
+};
+
 export const resolveVitalsForRecord = async (
   patientId: number,
   visitVitalsRaw?: any,
 ): Promise<FormattedVitals | null> => {
-  let parsedVitals: any = null;
-  if (visitVitalsRaw) {
-    try {
-      parsedVitals =
-        typeof visitVitalsRaw === 'string'
-          ? JSON.parse(visitVitalsRaw)
-          : visitVitalsRaw;
-    } catch {
-      parsedVitals = null;
-    }
-  }
+  const parsedVitals = parseRawVitals(visitVitalsRaw);
 
   if (!parsedVitals && patientId) {
     const pv = await db('patient_vitals')
@@ -97,22 +153,7 @@ export const resolveVitalsForRecord = async (
       .first();
 
     if (pv) {
-      const bpStr =
-        pv.blood_pressure_sys && pv.blood_pressure_dia
-          ? `${pv.blood_pressure_sys}/${pv.blood_pressure_dia}`
-          : pv.blood_pressure || null;
-      return {
-        blood_pressure: bpStr,
-        bp: bpStr,
-        heart_rate: pv.heart_rate != null ? Number(pv.heart_rate) : null,
-        pulse: pv.heart_rate != null ? Number(pv.heart_rate) : null,
-        temperature: pv.temperature != null ? Number(pv.temperature) : null,
-        weight: pv.weight != null ? Number(pv.weight) : null,
-        respiratory_rate:
-          pv.respiratory_rate != null ? Number(pv.respiratory_rate) : null,
-        logged_at: pv.created_at || pv.updated_at || null,
-        notes: pv.notes || null,
-      };
+      return formatPatientVitalsRow(pv);
     }
     return null;
   }
@@ -221,18 +262,15 @@ export const getByPatient = async (patientId: number) => {
       'v.vitals as visit_vitals_raw'
     );
 
-  const enriched = await Promise.all(
-    appointments.map(async (a) => {
-      const vitalsObj = await resolveVitalsForRecord(a.patient_id, a.visit_vitals_raw);
-      return {
-        ...a,
-        vitals: vitalsObj,
-        visit_vitals: vitalsObj ? JSON.stringify(vitalsObj) : null,
-      };
-    })
-  );
-
-  return enriched;
+  const vitalsList = await resolveVitalsBatch(appointments, (a) => a.visit_vitals_raw);
+  return appointments.map((a, i) => {
+    const vitalsObj = vitalsList[i];
+    return {
+      ...a,
+      vitals: vitalsObj,
+      visit_vitals: vitalsObj ? JSON.stringify(vitalsObj) : null,
+    };
+  });
 };
 
 export const getByDoctor = async (doctorId: number, date?: string) => {
@@ -272,18 +310,15 @@ export const getByDoctor = async (doctorId: number, date?: string) => {
       'v.vitals as visit_vitals_raw'
     );
 
-  const enriched = await Promise.all(
-    appointments.map(async (a) => {
-      const vitalsObj = await resolveVitalsForRecord(a.patient_id, a.visit_vitals_raw);
-      return {
-        ...a,
-        vitals: vitalsObj,
-        visit_vitals: vitalsObj ? JSON.stringify(vitalsObj) : null,
-      };
-    })
-  );
-
-  return enriched;
+  const vitalsList = await resolveVitalsBatch(appointments, (a) => a.visit_vitals_raw);
+  return appointments.map((a, i) => {
+    const vitalsObj = vitalsList[i];
+    return {
+      ...a,
+      vitals: vitalsObj,
+      visit_vitals: vitalsObj ? JSON.stringify(vitalsObj) : null,
+    };
+  });
 };
 
 // ─── Get All Appointments (Admin Global Search & Filter) ──────────────────────
@@ -371,7 +406,12 @@ export const getDoctorDailySchedule = (doctorId: number) => {
 };
 
 // ─── Update Status ─────────────────────────────────────────────────────────────
-export const updateStatus = (id: number, status: string, notes?: string | null) => {
+export const updateStatus = (
+  id: number,
+  status: string,
+  notes?: string | null,
+  trx?: import('knex').Knex.Transaction,
+) => {
   const updateData: any = {
     status,
     updated_at: db.fn.now(),
@@ -380,7 +420,7 @@ export const updateStatus = (id: number, status: string, notes?: string | null) 
     updateData.notes = notes;
   }
 
-  return db('appointments')
+  return (trx ? trx('appointments') : db('appointments'))
     .where({ id })
     .update(updateData)
     .returning('*');

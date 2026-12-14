@@ -5,18 +5,13 @@ import { asyncHandler } from '../../../common/utils/asyncHandler';
 import { logAuditEvent } from '../../audit/services/audit.service';
 import { assertCanManageUser } from '../../../common/middleware/auth';
 
-export const getUsers = asyncHandler(async (req: Request, res: Response) => {
-  try {
-    const users = await userService.getAllUsers();
-    res.status(200).json({
-      status: 'success',
-      results: users.length,
-      data: users,
-    });
-  } catch (error: any) {
-    console.error("[Governance Backend Sync Error]:", error);
-    res.status(500).json({ status: 'error', error: error.message });
-  }
+export const getUsers = asyncHandler(async (_req: Request, res: Response) => {
+  const users = await userService.getAllUsers();
+  res.status(200).json({
+    status: 'success',
+    results: users.length,
+    data: users,
+  });
 });
 
 export const getUser = asyncHandler(async (req: Request, res: Response) => {
@@ -66,11 +61,8 @@ export const updateProfile = asyncHandler(async (req: Request, res: Response) =>
 export const deactivateUser = asyncHandler(async (req: Request, res: Response) => {
   const id = Number(req.params.id);
   const adminUser = req.user as any;
-  const targetUser = await userService.getUserById(id).catch(() => null);
-
-  if (targetUser) {
-    assertCanManageUser(adminUser, targetUser);
-  }
+  const targetUser = await userService.getUserById(id);
+  assertCanManageUser(adminUser, targetUser);
 
   const user = await userService.deactivateUser(id);
 
@@ -99,11 +91,8 @@ export const adminUpdateUser = asyncHandler(async (req: Request, res: Response) 
   const adminEmail = adminUser?.email ?? adminUser?.full_name ?? 'Admin';
 
   // Fetch existing user snapshot BEFORE the update for diff logging and authz
-  const beforeUser = await userService.getUserById(targetId).catch(() => null);
-
-  if (beforeUser) {
-    assertCanManageUser(adminUser, beforeUser);
-  }
+  const beforeUser = await userService.getUserById(targetId);
+  assertCanManageUser(adminUser, beforeUser, updateData.role);
 
   // Persist the update -- audit fires AFTER this commits so state is guaranteed.
   const user = await userService.adminUpdateUser(targetId, updateData);

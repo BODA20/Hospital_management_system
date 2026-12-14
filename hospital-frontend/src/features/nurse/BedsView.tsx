@@ -25,31 +25,42 @@ export const BedsView: React.FC = () => {
         <p className="text-xs text-slate-500 mt-1">Ward bed allocations, patient admission status, and bed telemetry</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { bed: 'Bed A-101', ward: 'General Ward 1', status: 'occupied', patient: 'John Smith' },
-          { bed: 'Bed A-102', ward: 'General Ward 1', status: 'available', patient: null },
-          { bed: 'Bed B-201', ward: 'ICU Ward 2', status: 'occupied', patient: 'Mary Johnson' },
-          { bed: 'Bed B-202', ward: 'ICU Ward 2', status: 'cleaning', patient: null },
-        ].map((item, idx) => (
-          <Card key={idx} padding="md">
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
-                <Bed className="w-5 h-5" />
+      {isLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((n) => (
+            <Card key={n} padding="md">
+              <div className="h-24 animate-pulse bg-slate-100 rounded-xl" />
+            </Card>
+          ))}
+        </div>
+      ) : beds.length === 0 ? (
+        <Card padding="lg" className="text-center py-12">
+          <Bed className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+          <h3 className="text-sm font-bold text-slate-700">No Bed Assignments</h3>
+          <p className="text-xs text-slate-400 mt-1">There are currently no ward beds assigned to your shift.</p>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {beds.map((item, idx) => (
+            <Card key={item.id ?? idx} padding="md">
+              <div className="flex items-center justify-between mb-3">
+                <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
+                  <Bed className="w-5 h-5" />
+                </div>
+                <Badge status={item.status || 'available'}>{item.status || 'available'}</Badge>
               </div>
-              <Badge status={item.status}>{item.status}</Badge>
-            </div>
-            <h3 className="font-bold text-slate-900">{item.bed}</h3>
-            <p className="text-xs text-slate-500">{item.ward}</p>
-            {item.patient && (
-              <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-xs text-slate-700 font-medium">
-                <UserCheck className="w-3.5 h-3.5 text-teal-600" />
-                <span>{item.patient}</span>
-              </div>
-            )}
-          </Card>
-        ))}
-      </div>
+              <h3 className="font-bold text-slate-900">{item.bed_number || item.bed || `Bed #${item.id ?? idx + 1}`}</h3>
+              <p className="text-xs text-slate-500">{item.ward_name || item.ward || 'General Ward'}</p>
+              {item.patient_name && (
+                <div className="mt-3 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-xs text-slate-700 font-medium">
+                  <UserCheck className="w-3.5 h-3.5 text-teal-600" />
+                  <span>{item.patient_name}</span>
+                </div>
+              )}
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

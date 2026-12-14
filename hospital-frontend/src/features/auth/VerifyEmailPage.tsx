@@ -11,19 +11,23 @@ export const VerifyEmailPage: React.FC = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     if (token) {
       authService
         .verifyNewEmail(token)
         .then(() => {
           setStatus('success');
           setMessage('Email verification complete!');
-          setTimeout(() => navigate('/login'), 3000);
+          timer = setTimeout(() => navigate('/login'), 3000);
         })
         .catch((err) => {
           setStatus('error');
           setMessage(err.response?.data?.message || 'Email verification link expired or invalid.');
         });
     }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, [token, navigate]);
 
   return (

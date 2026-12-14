@@ -15,41 +15,35 @@ services:
     restart: unless-stopped
 
     environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-hospital_db}
 
     volumes:
-      # Persist database files across container restarts
       - postgres_data:/var/lib/postgresql/data
 
     ports:
-      # Expose to host only in development; map 5433 to avoid conflict with local DB
-      - "5433:5432"
+      - "${DB_EXTERNAL_PORT:-5433}:5432"
 
-    # Healthcheck: pg_isready ensures the DB is truly accepting connections
-    # before the app container attempts to connect or run migrations.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-hospital_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 20s
 
-  # ── Redis Cache & Token Blacklist ─────────────────────────────────────────
+  # ── Redis Cache & Session Store ───────────────────────────────────────────
   cache:
     image: redis:7-alpine
     container_name: hospital_redis
     restart: unless-stopped
 
     ports:
-      - "6379:6379"
+      - "${REDIS_EXTERNAL_PORT:-6379}:6379"
 
     volumes:
-      # Persist Redis AOF/RDB snapshots so the blacklist survives restarts
       - redis_data:/data
 
-    # Enable AOF persistence so data survives container restarts
     command: redis-server --appendonly yes
 
     healthcheck:
@@ -64,36 +58,45 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: development       # Always build the lean production stage
+      target: production
     container_name: hospital_app
     restart: unless-stopped
 
-    # Pass every variable from your .env file directly into the container
     env_file:
       - .env
 
-    # Override / supplement specific variables to use the Docker service name
-    # as the DB host instead of 'localhost'.
     environment:
-      NODE_ENV: development
-      DB_HOST: db               # ← must match the service name above
+      NODE_ENV: production
+      PORT: ${PORT:-3000}
+      DB_HOST: db
       DB_PORT: 5432
-      REDIS_URL: redis://cache:6379
-      REDIS_HOST: cache
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-hospital_db}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-hospital_db}}
+      REDIS_URL: ${REDIS_URL:-redis://cache:6379}
+      JWT_SECRET: ${JWT_SECRET}
+      APPOINTMENT_ACTION_SECRET: ${APPOINTMENT_ACTION_SECRET:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-12}
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_SECURE: ${EMAIL_SECURE:-false}
+      EMAIL_USER: ${EMAIL_USER:-}
+      EMAIL_PASS: ${EMAIL_PASS:-}
+      EMAIL_FROM: ${EMAIL_FROM:-noreply@medicare-hms.local}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_SUCCESS_URL: ${STRIPE_SUCCESS_URL:-}
+      STRIPE_CANCEL_URL: ${STRIPE_CANCEL_URL:-}
 
     ports:
-      - "3000:3000"
+      - "${PORT:-3000}:${PORT:-3000}"
 
-    volumes:
-      - .:/app
-      - /app/node_modules
-    # Do NOT start the app until both PostgreSQL and Redis pass their healthchecks
     depends_on:
       db:
         condition: service_healthy
       cache:
         condition: service_healthy
-
-    # Optional: mount logs directory so you can inspect them on the host
-    # volumes:
-    #   - ./logs:/app/logs
