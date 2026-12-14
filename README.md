@@ -153,13 +153,13 @@ sequenceDiagram
     participant Redis
     participant Email Service
     
-    User->>API: POST /forgot-password (email)
+    User->>API: POST /api/v1/auth/forgot-password (email)
     API->>API: Generate Reset Token
-    API->>Redis: Store Token (TTL: 1h)
+    API->>Redis: Store Token (TTL: 15m)
     API->>Email Service: Send Email with Reset Link
     Email Service-->>User: Deliver Reset Email
     
-    User->>API: POST /reset-password (token, new_password)
+    User->>API: PATCH /api/v1/auth/reset-password/:token (new_password)
     API->>Redis: Validate Token & Retrieve User ID
     API->>API: Hash new_password
     API->>API: Update User in Database
@@ -182,8 +182,8 @@ sequenceDiagram
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/your-username/hospital-management-system.git
-cd hospital-management-system
+git clone https://github.com/BODA20/Hospital_management_system.git
+cd Hospital_management_system
 
 # 2. Install dependencies
 npm install
@@ -329,7 +329,7 @@ cp .env.example .env
 ## Project Structure
 
 ```
-Hospital_management -system/
+Hospital_management_system/
 ├── migrations/                    # Knex TypeScript database migrations
 ├── src/
 │   ├── common/
@@ -459,14 +459,33 @@ security_logs     ──► users
 
 ---
 
-## API Testing (Postman)
+## Quick cURL / API Testing
 
-A complete Postman collection is available for testing the API endpoints, including pre-configured environment variables for authentication and routing.
+Verify the running server and authentication flow directly from your terminal:
 
-1. Navigate to the `/docs` or `/postman` folder in this repository.
-2. Import the `Hospital_Management_System.postman_collection.json` file into Postman.
-3. Import the `Hospital_Management_System_Local.postman_environment.json` environment file.
-4. Set the environment as active, register a user, log in to receive your JWT, and set it as your `Bearer Token` for subsequent requests.
+```bash
+# 1. Health check
+curl http://localhost:3000/health
+# → { "ok": true }
+
+# 2. Register a new patient account (sends 6-digit OTP to email)
+curl -X POST http://localhost:3000/api/v1/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{
+    "full_name": "Jane Doe",
+    "email": "jane.doe@example.com",
+    "phone": "+201001234567",
+    "password": "StrongPassword123!"
+  }'
+
+# 3. Log in to obtain access & refresh tokens
+curl -X POST http://localhost:3000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "jane.doe@example.com",
+    "password": "StrongPassword123!"
+  }'
+```
 
 ---
 
@@ -525,9 +544,9 @@ All API modules are mounted under `/api/v1`.
 > Screenshots and a live demo will be added upon deployment.
 
 ```
-[ Login Flow ]          → POST /api/auth/login → JWT issued → Redis session
-[ Appointment Booking ] → POST /api/appointments → doctor + patient linked
-[ Billing + Stripe ]    → POST /api/billing/:id/pay → Stripe payment intent
+[ Login Flow ]          → POST /api/v1/auth/login → JWT issued → Redis session
+[ Appointment Booking ] → POST /api/v1/appointments → doctor + patient linked
+[ Billing + Stripe ]    → POST /api/v1/billing/:id/create-checkout-session → Stripe Checkout session
 [ Admin Dashboard ]     → Role-gated views per user type
 ```
 
