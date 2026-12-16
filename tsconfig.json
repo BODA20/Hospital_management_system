@@ -27,6 +27,6 @@
     /* ── Skip lib checks for speed ──────────────────────────────────────── */
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "server.ts", "app.ts", "knexfile.ts", "migrations/**/*.ts"],
+  "include": ["src/**/*.ts", "server.ts", "app.ts", "knexfile.ts", "migrations/**/*.ts", "tests/appointments/appointment.checkin.spec.ts", "tests/appointments/appoAutoExpire.spec.ts"],
   "exclude": ["node_modules", "dist", "tests/**/*.ts"]
 }

@@ -1,6 +1,6 @@
 import request from 'supertest';
-import { app } from '../../../../app';
-import db from '../../../config/db';
+import { app } from '../../app';
+import db from '../../src/config/db';
 import jwt from 'jsonwebtoken';
 
 let adminToken: string;
